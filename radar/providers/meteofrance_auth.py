@@ -37,6 +37,36 @@ _DEFAULT_TTL_S = 3600  # fallback if the token response omits expires_in
 # Fail fast for this long after a refresh gives up. Under the 60 s observation poll,
 # so the next poll after a blip always tries again: recovery costs at most one poll.
 _FAILURE_COOLDOWN_S = 30.0
+# Enough to hold a gateway's error page or JSON fault, small enough for one log line.
+_BODY_EXCERPT_CHARS = 500
+_REDACTED = "[redacted]"
+
+
+def error_response_fields(resp: httpx.Response, token: str) -> dict[str, object]:
+    """Log ``extra=`` fields describing a non-OK Météo-France API response.
+
+    Shared by the DPRadar catalog/product fetches and the PIAF download so an upstream
+    error says *which* request failed and what the server answered. The body is
+    whitespace-collapsed and truncated, and the bearer token is scrubbed from it in
+    case a gateway echoes the request back. The URL carries no secret: the token
+    travels in the ``Authorization`` header and never in the query string.
+
+    Redaction runs on the whole body *before* truncation: cutting first could split
+    an echoed token and leave its prefix in the log. Only error paths call this, and
+    the body is already in memory, so decoding all of it costs nothing that matters.
+
+    Not for the token endpoint: that request carries the application ID in its Basic
+    credentials, and only the bearer token is scrubbed here.
+    """
+    text = resp.content.decode("utf-8", errors="replace")
+    if token:
+        text = text.replace(token, _REDACTED)
+    text = " ".join(text.split())
+    return {
+        "url": str(resp.request.url),
+        "http_status": resp.status_code,
+        "response_body": text[:_BODY_EXCERPT_CHARS],
+    }
 
 
 class AuthError(Exception):
