@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import json
 import logging
+import warnings
 
+from django.core import mail
+from django.core.checks import run_checks
+from django.utils.log import AdminEmailHandler
+
+from config.settings import base as base_settings
 from radar.logging_json import JsonFormatter
 from radar.logging_json import emit
 
@@ -53,6 +59,45 @@ def test_formatter_includes_exception():
         )
     payload = json.loads(JsonFormatter().format(rec))
     assert "ValueError" in payload["exc_info"]
+
+
+def test_default_mailer_discards_mail():
+    """The configured default mailer is the dummy backend: the app sends no email.
+
+    Read from the settings module itself, because the test runner swaps every
+    MAILERS alias for locmem at runtime.
+    """
+    assert base_settings.MAILERS == {
+        "default": {"BACKEND": "django.core.mail.backends.dummy.EmailBackend"}
+    }
+
+
+def test_admin_email_handler_does_not_warn():
+    """A django.request ERROR goes through a configured mailer, with no warning.
+
+    Django's default logging wires AdminEmailHandler to the "django" logger. Without
+    MAILERS it fell back to SMTP on localhost:25 (no relay exists) and raised Django
+    2028's "no default mailer" warning on every logged 5xx.
+    """
+    rec = logging.LogRecord(
+        "django.request", logging.ERROR, __file__, 1, "Internal Server Error", (), None
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        AdminEmailHandler().emit(rec)
+    assert [str(w.message) for w in caught] == []
+    assert len(mail.outbox) == 1  # locmem stands in for the dummy backend under test
+
+
+def test_mailers_pass_the_system_checks():
+    """No mail check fires, deploy checks included.
+
+    MAILERS = {} would trip mail.W001 on every management command (the archiver's);
+    the dummy backend trips the deploy-only mail.E001 unless it is silenced.
+    """
+    issues = run_checks(include_deployment_checks=True)
+    # run_checks() returns silenced messages too; `manage.py check` drops them.
+    assert [e.id for e in issues if e.id.startswith("mail.") and not e.is_silenced()] == []
 
 
 def test_emit_attaches_event_fields(caplog):

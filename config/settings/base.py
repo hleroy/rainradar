@@ -133,6 +133,25 @@ ADMIN_URL = "admin/"
 ADMINS = ['"Hervé Le Roy" <hleroy@hleroy.com>']
 MANAGERS = ADMINS
 
+# EMAIL
+# ------------------------------------------------------------------------------
+# The app sends no email: errors reach the maintainer through the JSON logs and
+# the host's Loki/Grafana alerting, and no container runs an SMTP relay. The default
+# mailer is therefore Django's dummy backend, which discards every message. Without
+# it, Django's AdminEmailHandler (wired to the "django" logger by its default logging
+# config) tried SMTP on localhost:25 inside the container on every django.request
+# ERROR, and Django 2028 warned that there is no default mailer. MAILERS = {} is not
+# the fix: it trips system check mail.W001 on every management command, the archiver
+# included. Never add the deprecated EMAIL_* settings alongside MAILERS — Django
+# refuses to start.
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.dummy.EmailBackend"}}
+# `check --deploy` flags the dummy backend as development-only (mail.E001). Discarding
+# mail is the intent here, so the check is silenced rather than satisfied with an SMTP
+# backend that has no relay to talk to.
+# RemovedInDjango2028: Django 2028 defaults to MAILERS = {} and warns only when it is
+# overridden — at that upgrade, delete MAILERS and this silenced check together.
+SILENCED_SYSTEM_CHECKS = ["mail.E001"]
+
 # LOGGING
 # ------------------------------------------------------------------------------
 # The "json" formatter (structured one-line JSON) is registered here and
