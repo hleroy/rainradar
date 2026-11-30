@@ -31,6 +31,7 @@ from radar.forecast.base import PayloadRejected
 from radar.forecast.base import RunNotReady
 from radar.providers.meteofrance_auth import AuthError
 from radar.providers.meteofrance_auth import MeteoFranceAuth
+from radar.providers.meteofrance_auth import error_response_fields
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,11 @@ class PiafSource:
                     await self._auth.invalidate(token)
                     forced_refresh = True
                     continue
-                logger.warning("PIAF GetCoverage -> HTTP %s", status)
+                logger.warning(
+                    "PIAF GetCoverage -> HTTP %s",
+                    status,
+                    extra=error_response_fields(resp, token),
+                )
                 if status < httpx.codes.INTERNAL_SERVER_ERROR:
                     msg = f"PIAF answered HTTP {status}"
                     raise ForecastUnavailable(msg)  # a 4xx (incl. 429) will not fix on retry

@@ -45,6 +45,7 @@ from radar.providers.base import FramesUnavailable
 from radar.providers.base import TileUpstreamError
 from radar.providers.meteofrance_auth import AuthError
 from radar.providers.meteofrance_auth import MeteoFranceAuth
+from radar.providers.meteofrance_auth import error_response_fields
 from radar.providers.meteofrance_render import RenderError
 
 logger = logging.getLogger(__name__)
@@ -271,7 +272,11 @@ class MeteoFranceProvider:
                         await self._auth.invalidate(token)  # expired token → one forced retry
                         forced_refresh = True
                         continue
-                    logger.warning("Météo-France catalog -> HTTP %s", resp.status_code)
+                    logger.warning(
+                        "Météo-France catalog -> HTTP %s",
+                        resp.status_code,
+                        extra=error_response_fields(resp, token),
+                    )
                     if resp.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
                         return None  # a non-401 4xx will not fix on retry
                 if attempt < len(_CATALOG_BACKOFFS):
@@ -546,7 +551,11 @@ class MeteoFranceProvider:
                     await self._auth.invalidate(token)
                     forced_refresh = True
                     continue
-                logger.warning("Météo-France product -> HTTP %s", resp.status_code)
+                logger.warning(
+                    "Météo-France product -> HTTP %s",
+                    resp.status_code,
+                    extra=error_response_fields(resp, token),
+                )
                 if resp.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
                     break  # a non-401 4xx will not fix on retry
             if attempt < len(_PRODUCT_BACKOFFS):

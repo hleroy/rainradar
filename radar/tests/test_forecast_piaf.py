@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import gzip
+import logging
 from urllib.parse import parse_qsl
 from urllib.parse import urlsplit
 
@@ -195,6 +196,22 @@ async def test_persistent_5xx_gives_up():
     with pytest.raises(ForecastUnavailable, match="after retries"):
         await _download(piaf.PiafSource(FakeAuth()))
     assert route.call_count == 3  # first try + two retries
+
+
+@respx.mock
+async def test_5xx_logs_url_status_and_redacted_body(caplog):
+    respx.get(URL).mock(return_value=httpx.Response(502, text="gateway saw Bearer tok-1"))
+    with (
+        caplog.at_level(logging.WARNING, logger="radar.forecast.piaf"),
+        pytest.raises(ForecastUnavailable),
+    ):
+        await _download(piaf.PiafSource(FakeAuth()))
+
+    first = next(r for r in caplog.records if hasattr(r, "http_status"))
+    assert first.http_status == 502
+    assert first.url.startswith(f"{URL}?")
+    assert "coverageid=" in first.url
+    assert first.response_body == "gateway saw Bearer [redacted]"
 
 
 @pytest.mark.parametrize("status", [400, 403, 429])

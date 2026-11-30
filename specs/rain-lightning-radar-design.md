@@ -1412,7 +1412,11 @@ The app **instruments only**. It emits:
   `forecast_published`, `forecast_run_failed`, `forecast_pruned`, `db_connection_discarded`
   (WARNING — the archiver found its DB connection dropped by the server and closed it so
   the next query reconnects; see `radar/db.py`), plus the Météo-France pair
-  `frame_downloaded` / `frame_rendered`.
+  `frame_downloaded` / `frame_rendered`. A non-OK answer from a Météo-France API
+  (DPRadar catalog or product, PIAF GetCoverage) logs a WARNING carrying `url`,
+  `http_status` and `response_body` (whitespace-collapsed, truncated to 500 characters,
+  bearer token redacted), so an upstream 5xx says which request failed and what the
+  server answered.
 - **Météo-France frame cost** decomposes via those last two. `poll_complete.duration_ms`
   is a whole poll — catalog GET, both product downloads, decode, render and the disk
   writes of *every* frame that poll archived — so it can never answer "what does the

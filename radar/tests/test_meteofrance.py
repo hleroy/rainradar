@@ -7,6 +7,7 @@ token cache; render-pipeline tests live in test_meteofrance_render.py.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import UTC
 from datetime import datetime
 
@@ -159,6 +160,68 @@ async def test_exhaustion_raises_auth_error(monkeypatch):
     with pytest.raises(AuthError):
         await auth.get_token()
     assert route.call_count == len(meteofrance_auth._BACKOFFS) + 1  # all attempts used
+
+
+async def test_error_response_fields_redacts_the_token_and_bounds_the_body():
+    """The excerpt names the request, scrubs an echoed token and stays one short line."""
+    request = httpx.Request("GET", f"{DESC_URL}?x=1")
+    page = "<html>\n  <body>Bearer tok-abc failed</body>\n</html>" + "é" * 2000
+    resp = httpx.Response(502, text=page, request=request)
+
+    fields = meteofrance_auth.error_response_fields(resp, "tok-abc")
+
+    assert fields["url"] == f"{DESC_URL}?x=1"
+    assert fields["http_status"] == 502
+    body = fields["response_body"]
+    assert body.startswith("<html> <body>Bearer [redacted] failed</body> </html>")
+    assert "tok-abc" not in body
+    assert len(body) == meteofrance_auth._BODY_EXCERPT_CHARS
+
+
+async def test_error_response_fields_never_leaks_a_token_prefix():
+    """Regression: truncating before redacting left an echoed token's prefix in the log.
+
+    An indented page pushes the echoed header deep into the raw bytes, while collapsing
+    the whitespace brings it back inside the kept excerpt — so the token must be scrubbed
+    whole before anything is cut.
+    """
+    token = "eyJ" + "A" * 1200
+    page = " " * 1990 + "Bearer " + token + " end"
+    resp = httpx.Response(500, text=page, request=httpx.Request("GET", DESC_URL))
+
+    body = meteofrance_auth.error_response_fields(resp, token)["response_body"]
+
+    assert body == "Bearer [redacted] end"
+
+
+@_MF
+@respx.mock
+async def test_catalog_and_product_errors_log_url_status_and_body(monkeypatch, caplog):
+    """A 5xx says which request failed and what upstream answered (the 500 deep dive)."""
+    monkeypatch.setattr(mf_module.asyncio, "sleep", _noop)
+    _token_route()
+    respx.get(DESC_URL).mock(
+        side_effect=[
+            httpx.Response(500, text='{"fault": "catalog down"}'),
+            httpx.Response(200, json=_desc_json()),
+        ]
+    )
+    respx.get(PRODUCT_URL).mock(return_value=httpx.Response(503, text="product down"))
+    provider = MeteoFranceProvider()
+    from radar.providers.base import TileUpstreamError  # noqa: PLC0415
+
+    with caplog.at_level(logging.WARNING, logger="radar.providers.meteofrance"):
+        frames = await provider.get_frames()
+        with pytest.raises(TileUpstreamError):
+            await provider.get_tile(frames[0].timestamp, 5, 16, 11)
+
+    logged = {
+        (r.url, r.http_status, r.response_body) for r in caplog.records if hasattr(r, "http_status")
+    }
+    assert logged == {
+        (DESC_URL, 500, '{"fault": "catalog down"}'),
+        (PRODUCT_URL, 503, "product down"),
+    }
 
 
 @_MF
