@@ -290,6 +290,61 @@ async def test_upstream_failure_opens_then_closes_ongoing_gap(
 
 
 @respx.mock
+async def test_meteofrance_gap_waits_for_a_whole_frame_interval(tile_root, monkeypatch):
+    """Polled every minute, Météo-France needs 5 failed polls (one 5-min frame), not 2.
+
+    Regression: with the fixed count of 2, the gateway's routine 1-2 min endpoint
+    suspensions opened a gap (an ERROR line each) without losing any frame.
+    """
+    monkeypatch.setattr(meteofrance.asyncio, "sleep", _noop)
+    respx.post(MF_TOKEN_URL).mock(
+        return_value=httpx.Response(200, json={"access_token": "t", "expires_in": 3600}),
+    )
+    respx.get(MF_DESC_URL).mock(return_value=httpx.Response(500))
+
+    with override_settings(
+        METEOFRANCE_ENABLED=True,
+        METEOFRANCE_APPLICATION_ID="dGVzdA==",
+        METEOFRANCE_TOKEN_URL=MF_TOKEN_URL,
+        METEOFRANCE_API_BASE_URL=MF_API_BASE,
+        METEOFRANCE_ZONE="METROPOLE",
+        METEOFRANCE_OBSERVATION="LAME_D_EAU",
+    ):
+        provider = get_provider("meteofrance")
+        assert archiver._gap_open_threshold(provider) == 5
+        for _ in range(4):
+            assert (await archiver.poll_radar(provider))["ok"] is False
+        assert await ArchiveGap.objects.acount() == 0
+
+        await archiver.poll_radar(provider)
+
+    gaps = [g async for g in ArchiveGap.objects.filter(gap_end__isnull=True)]
+    assert [(g.provider, g.reason) for g in gaps] == [
+        ("meteofrance", archiver.GAP_REASON_UNREACHABLE)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("frame_interval", "poll_interval", "expected"),
+    [
+        (600, 300, 2),  # RainViewer: unchanged
+        (300, 60, 5),  # Météo-France
+        (600, 120, 5),  # RainViewer under local.py's POLL_INTERVAL
+        (300, 300, 2),  # never below GAP_OPEN_AFTER_FAILURES
+        (300, 70, 5),  # a partial last interval still counts
+    ],
+)
+async def test_gap_open_threshold(frame_interval, poll_interval, expected):
+    class Provider:
+        pass
+
+    provider = Provider()
+    provider.frame_interval = frame_interval
+    provider.poll_interval = poll_interval
+    assert archiver._gap_open_threshold(provider) == expected
+
+
+@respx.mock
 async def test_meteofrance_failure_isolated_from_rainviewer(
     tile_root,
     sample_weather_maps,

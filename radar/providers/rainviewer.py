@@ -169,6 +169,11 @@ class RainViewerProvider:
         """Seconds between RainViewer frames — unchanged 600."""
         return settings.FRAME_INTERVAL
 
+    @property
+    def poll_interval(self) -> int:
+        """Seconds between archiver polls — the poll_radar job's interval."""
+        return settings.POLL_INTERVAL
+
     # -- frames ---------------------------------------------------------------
 
     async def get_frames(self) -> list[Frame]:

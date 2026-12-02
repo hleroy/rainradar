@@ -46,6 +46,7 @@ from radar.providers.base import TileUpstreamError
 from radar.providers.meteofrance_auth import AuthError
 from radar.providers.meteofrance_auth import MeteoFranceAuth
 from radar.providers.meteofrance_auth import error_response_fields
+from radar.providers.meteofrance_auth import is_gateway_suspended
 from radar.providers.meteofrance_render import RenderError
 
 logger = logging.getLogger(__name__)
@@ -187,6 +188,10 @@ class MeteoFranceProvider:
         return settings.METEOFRANCE_FRAME_INTERVAL
 
     @property
+    def poll_interval(self) -> int:
+        return settings.METEOFRANCE_POLL_INTERVAL
+
+    @property
     def auth(self) -> MeteoFranceAuth:
         """The token holder, shared with the PIAF forecast client.
 
@@ -279,6 +284,8 @@ class MeteoFranceProvider:
                     )
                     if resp.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
                         return None  # a non-401 4xx will not fix on retry
+                    if is_gateway_suspended(resp):
+                        return None  # outlasts any retry; the next poll is the retry
                 if attempt < len(_CATALOG_BACKOFFS):
                     jitter = random.uniform(0.0, _BACKOFF_JITTER)  # noqa: S311 (jitter, not crypto)
                     await asyncio.sleep(_CATALOG_BACKOFFS[attempt] + jitter)
@@ -558,6 +565,8 @@ class MeteoFranceProvider:
                 )
                 if resp.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
                     break  # a non-401 4xx will not fix on retry
+                if is_gateway_suspended(resp):
+                    break  # outlasts any retry; the next poll is the retry
             if attempt < len(_PRODUCT_BACKOFFS):
                 delay = _PRODUCT_BACKOFFS[attempt] + random.uniform(0.0, _BACKOFF_JITTER)  # noqa: S311
                 await asyncio.sleep(delay)

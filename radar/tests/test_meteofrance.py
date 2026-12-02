@@ -385,6 +385,90 @@ async def test_get_frames_exhaustion_raises_frames_unavailable(monkeypatch):
         await provider.get_frames()
 
 
+# -- the gateway's "endpoint suspended" fault ----------------------------------
+
+# Verbatim from production (2026-11-30): what the gateway answers while it holds the
+# DPRadar backend out of service.
+SUSPENDED_FAULT = {
+    "code": "303001",
+    "type": "Status report",
+    "message": "Runtime Error",
+    "description": (
+        "Currently , Address endpoint : [ Name : DonneesPubliquesRadar--vv1_"
+        "APIproductionEndpoint ] [ State : SUSPENDED ]"
+    ),
+}
+
+
+def _suspended() -> httpx.Response:
+    return httpx.Response(500, json=SUSPENDED_FAULT)
+
+
+@pytest.mark.parametrize(
+    ("resp", "expected"),
+    [
+        (httpx.Response(500, json=SUSPENDED_FAULT), True),
+        (httpx.Response(503, json=SUSPENDED_FAULT), True),
+        (httpx.Response(500, json={"code": "101504", "message": "Runtime Error"}), False),
+        (httpx.Response(500, text="<html>Internal Server Error</html>"), False),
+        (httpx.Response(500, content=b"\xff\xfe not utf-8"), False),
+        (httpx.Response(500, json=["303001"]), False),
+        (httpx.Response(500), False),
+        (httpx.Response(429, json=SUSPENDED_FAULT), False),  # only ever a 5xx
+    ],
+)
+async def test_is_gateway_suspended(resp, expected):
+    assert meteofrance_auth.is_gateway_suspended(resp) is expected
+
+
+@_MF
+@respx.mock
+async def test_suspended_catalog_is_not_retried(monkeypatch, caplog):
+    """One refusal, one request, one log line: the next poll is the retry that works."""
+    monkeypatch.setattr(mf_module.asyncio, "sleep", _noop)
+    _token_route()
+    route = respx.get(DESC_URL).mock(return_value=_suspended())
+    provider = MeteoFranceProvider()
+
+    with (
+        caplog.at_level(logging.WARNING, logger="radar.providers.meteofrance"),
+        pytest.raises(FramesUnavailable),
+    ):
+        await provider.get_frames()
+
+    assert route.call_count == 1
+    assert [r.http_status for r in caplog.records if hasattr(r, "http_status")] == [500]
+
+
+@_MF
+@respx.mock
+async def test_suspended_product_is_not_retried(monkeypatch):
+    monkeypatch.setattr(mf_module.asyncio, "sleep", _noop)
+    _token_route()
+    respx.get(DESC_URL).mock(return_value=httpx.Response(200, json=_desc_json()))
+    product = respx.get(PRODUCT_URL).mock(return_value=_suspended())
+    provider = MeteoFranceProvider()
+    frames = await provider.get_frames()
+    from radar.providers.base import TileUpstreamError  # noqa: PLC0415
+
+    with pytest.raises(TileUpstreamError):
+        await provider.get_tile(frames[0].timestamp, 5, 16, 11)
+    assert product.call_count == 1
+
+
+@_MF
+@respx.mock
+async def test_other_5xx_still_uses_the_whole_retry_ladder(monkeypatch):
+    """Only the suspension fault skips retries; a plain 500 can be a one-off blip."""
+    monkeypatch.setattr(mf_module.asyncio, "sleep", _noop)
+    _token_route()
+    route = respx.get(DESC_URL).mock(return_value=httpx.Response(500, text="oops"))
+    provider = MeteoFranceProvider()
+    with pytest.raises(FramesUnavailable):
+        await provider.get_frames()
+    assert route.call_count == len(mf_module._CATALOG_BACKOFFS) + 1
+
+
 # -- tiles: single-flight render (load-bearing) -------------------------------
 
 
