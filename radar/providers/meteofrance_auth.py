@@ -40,6 +40,8 @@ _FAILURE_COOLDOWN_S = 30.0
 # Enough to hold a gateway's error page or JSON fault, small enough for one log line.
 _BODY_EXCERPT_CHARS = 500
 _REDACTED = "[redacted]"
+# The API gateway's fault code for "Address endpoint ... State : SUSPENDED".
+_GATEWAY_SUSPENDED_CODE = "303001"
 
 
 def error_response_fields(resp: httpx.Response, token: str) -> dict[str, object]:
@@ -67,6 +69,33 @@ def error_response_fields(resp: httpx.Response, token: str) -> dict[str, object]
         "http_status": resp.status_code,
         "response_body": text[:_BODY_EXCERPT_CHARS],
     }
+
+
+def is_gateway_suspended(resp: httpx.Response) -> bool:
+    """Whether a 5xx is the gateway refusing for a backend it has suspended.
+
+    Météo-France's API gateway (WSO2 API Manager) takes a failing backend out of
+    service for a while and, until it lifts the suspension, answers every request
+    with HTTP 500 and the JSON fault ``{"code": "303001", ... "State : SUSPENDED"}``
+    without forwarding anything. All 179 HTTP 500s logged in the two days after
+    v1.0.14 (radar and PIAF alike) were this fault, and the suspensions lasted from
+    under a minute to several minutes.
+
+    So callers treat it as a fast-fail signal and leave recovery to their next
+    scheduled tick. Measured over those two days, a seconds-long retry ladder
+    recovered from it only rarely (2 of 26 catalog ladders, ~2 of 13 PIAF leads); the
+    rest repeated the same refusal, and the same log line, 3-4 times. Giving those few
+    up costs at most one tick (the catalog is re-polled a minute later, well inside a
+    frame's 5-minute window; a failed frame or forecast run is retried after its
+    cooldown), and loses no frame.
+    """
+    if resp.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
+        return False
+    try:
+        fault = resp.json()
+    except ValueError:  # not JSON (incl. undecodable bytes): some other 5xx
+        return False
+    return isinstance(fault, dict) and fault.get("code") == _GATEWAY_SUSPENDED_CODE
 
 
 class AuthError(Exception):

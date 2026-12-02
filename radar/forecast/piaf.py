@@ -32,6 +32,7 @@ from radar.forecast.base import RunNotReady
 from radar.providers.meteofrance_auth import AuthError
 from radar.providers.meteofrance_auth import MeteoFranceAuth
 from radar.providers.meteofrance_auth import error_response_fields
+from radar.providers.meteofrance_auth import is_gateway_suspended
 
 logger = logging.getLogger(__name__)
 
@@ -130,14 +131,22 @@ class PiafSource:
                     status,
                     extra=error_response_fields(resp, token),
                 )
-                if status < httpx.codes.INTERNAL_SERVER_ERROR:
-                    msg = f"PIAF answered HTTP {status}"
-                    raise ForecastUnavailable(msg)  # a 4xx (incl. 429) will not fix on retry
+                if (reason := self._not_retryable(resp)) is not None:
+                    raise ForecastUnavailable(reason)
             if attempt >= len(_BACKOFFS):
                 msg = "PIAF download failed after retries"
                 raise ForecastUnavailable(msg)
             await asyncio.sleep(_BACKOFFS[attempt] + random.uniform(0.0, _BACKOFF_JITTER))  # noqa: S311
             attempt += 1
+
+    @staticmethod
+    def _not_retryable(resp: httpx.Response) -> str | None:
+        """Why a non-OK answer must not be retried within this tick; ``None`` = retry."""
+        if resp.status_code < httpx.codes.INTERNAL_SERVER_ERROR:
+            return f"PIAF answered HTTP {resp.status_code}"  # a 4xx (incl. 429) won't fix
+        if is_gateway_suspended(resp):
+            return "PIAF endpoint suspended by the API gateway"  # outlasts any in-tick retry
+        return None
 
     @staticmethod
     def _checked(resp: httpx.Response) -> bytes:

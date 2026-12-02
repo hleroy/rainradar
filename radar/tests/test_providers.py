@@ -68,3 +68,9 @@ def test_rainviewer_frame_interval_is_frame_interval_setting():
 def test_meteofrance_frame_interval_is_its_own_setting():
     with override_settings(METEOFRANCE_ENABLED=True, METEOFRANCE_FRAME_INTERVAL=300):
         assert providers.get_provider("meteofrance").frame_interval == 300
+
+
+def test_poll_interval_is_each_poll_jobs_setting():
+    assert providers.get_provider("rainviewer").poll_interval == settings.POLL_INTERVAL
+    with override_settings(METEOFRANCE_ENABLED=True, METEOFRANCE_POLL_INTERVAL=60):
+        assert providers.get_provider("meteofrance").poll_interval == 60

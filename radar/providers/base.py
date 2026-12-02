@@ -56,6 +56,12 @@ class RadarProvider(Protocol):
     # timeline density — so no frame cadence is ever hardcoded per provider.
     # RainViewer: settings.FRAME_INTERVAL (600); Météo-France: 300.
     frame_interval: int
+    # Seconds between the archiver's polls of this provider (the interval its
+    # run_archiver job is scheduled at). With frame_interval it turns "N consecutive
+    # failed polls" into elapsed time, so an ongoing gap opens after the same outage
+    # length whatever the poll cadence. RainViewer: settings.POLL_INTERVAL (300);
+    # Météo-France: settings.METEOFRANCE_POLL_INTERVAL (60).
+    poll_interval: int
 
     async def get_frames(self) -> list[Frame]:
         """Return the past-frame index, oldest -> newest."""

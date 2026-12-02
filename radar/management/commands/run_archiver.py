@@ -103,7 +103,7 @@ class Command(BaseCommand):
             # never touch the RainViewer job above — separate job, its own _safe.
             scheduler.add_job(
                 _safe,
-                IntervalTrigger(seconds=settings.METEOFRANCE_POLL_INTERVAL),
+                IntervalTrigger(seconds=mf_provider.poll_interval),
                 args=(lambda: archiver.poll_radar(mf_provider), "poll_radar_meteofrance"),
                 id="poll_radar_meteofrance",
                 misfire_grace_time=_MISFIRE_GRACE,

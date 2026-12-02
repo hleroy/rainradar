@@ -382,6 +382,18 @@ Design choices worth recording:
   of one `archive_frame` shares the single outcome, short enough that the next poll a
   minute later is a genuine retry. Like the RainViewer 429 cooldown, the deadline is
   monotonic and deliberately *not* loop-bound.
+- **A suspended gateway endpoint is not retried.** Météo-France's API gateway (WSO2 API
+  Manager) suspends a failing backend for a while. Until it lifts the suspension, it
+  answers every request with HTTP 500 and the JSON fault `{"code":"303001", …
+  "State : SUSPENDED"}`, without forwarding anything. In the two days after v1.0.14,
+  every one of the 179 HTTP 500s we logged, from DPRadar and PIAF alike, was this fault.
+  The suspensions lasted from under a minute to several minutes. A seconds-long retry
+  ladder rarely outlasted one: 24 of 26 catalog ladders failed all four attempts.
+  `is_gateway_suspended` therefore ends the catalog, product and PIAF retry loops at
+  the first such answer, and the next scheduled poll or tick is the retry. For the
+  rare ladder that would have recovered, this costs at most one tick: a minute's delay
+  on a frame that stays available for five. No frame is lost. Any other 5xx keeps its
+  retries.
 - **CPU work off the event loop.** Decode and render run in `asyncio.to_thread`.
 - **The colour LUT is anchored on rain rate (mm/h)** and matches RainViewer's "Universal
   Blue" palette, so switching sources does not change how heavy rain reads. The 5-minute
@@ -652,9 +664,16 @@ actually failed.
 
 Two kinds of gap are recorded in `archive_gap`:
 
-- **Ongoing** (`gap_end IS NULL`) — upstream is currently unreachable. Opened only after
-  `GAP_OPEN_AFTER_FAILURES` consecutive failed polls, so one flaky poll does not churn
-  open/close rows, and closed on the next success.
+- **Ongoing** (`gap_end IS NULL`) — upstream is currently unreachable. Opened only once
+  a whole `frame_interval` has passed without a successful poll, and after at least
+  `GAP_OPEN_AFTER_FAILURES` consecutive failed polls:
+  `max(GAP_OPEN_AFTER_FAILURES, ceil(frame_interval / poll_interval))`, which is 2 for
+  RainViewer and 5 for Météo-France. Closed on the next success. The threshold is
+  measured in time, not in polls, because a fixed count of 2 meant 10 minutes of
+  RainViewer outage but only 2 minutes of Météo-France. That was short enough for the
+  Météo-France gateway's routine one-minute endpoint suspensions to open gaps that lost
+  no frame, two to six a day, each one an ERROR log line. A frame that is really lost is still recorded, as the aged-out
+  gap below.
 - **Aged out** (bounded) — frames between the last archived timestamp and the oldest
   timestamp still upstream were never collected and can no longer be. Recorded closed,
   and suppressed when an existing gap already covers the window so outages are not

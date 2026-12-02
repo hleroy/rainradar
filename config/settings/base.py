@@ -333,7 +333,9 @@ FORECAST_MAX_RUN_AGE = 1200
 ARCHIVER_ENABLED = env.bool("ARCHIVER_ENABLED", default=False)
 POLL_INTERVAL = 300  # radar poll cadence (s)
 FRAME_INTERVAL = 600  # expected frame cadence (s)
-# Consecutive failed polls before an ongoing gap is opened (avoids flap churn).
+# Minimum consecutive failed polls before an ongoing gap is opened (avoids flap
+# churn). The real threshold also covers a whole frame interval of failed polls,
+# so a fast-polled provider needs more: see archiver._gap_open_threshold.
 GAP_OPEN_AFTER_FAILURES = 2
 RETENTION_DAYS = 90  # archive horizon
 JANITOR_HOUR = 3  # UTC hour for the daily janitor

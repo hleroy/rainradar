@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import shutil
 import time
 from datetime import UTC
@@ -338,7 +339,7 @@ async def poll_radar(provider=None) -> dict:
         )
         # Only open a gap once the outage is sustained, so a single flaky poll
         # doesn't churn open/close gap rows.
-        if consecutive >= settings.GAP_OPEN_AFTER_FAILURES:
+        if consecutive >= _gap_open_threshold(provider):
             await open_ongoing_gap(provider.name, GAP_REASON_UNREACHABLE, {"target": "frames"})
         return {"frames_seen": 0, "archived": 0, "tiles_written": 0, "ok": False}
 
@@ -422,6 +423,22 @@ async def poll_radar(provider=None) -> dict:
 
 
 # -- consecutive-failure counter ----------------------------------------------
+
+
+def _gap_open_threshold(provider) -> int:
+    """Consecutive failed polls after which an ongoing gap opens for ``provider``.
+
+    The provider must have gone a whole frame interval without one successful poll,
+    and never fewer than ``GAP_OPEN_AFTER_FAILURES`` polls. A fixed poll count meant
+    very different outages per provider: 2 failed polls are 10 min of RainViewer
+    (5-min poll) but only 2 min of Météo-France (1-min poll), short enough that the
+    gateway's routine minute-long suspensions opened gaps (and ERROR lines) that lost
+    no frame. A frame that really is lost is recorded regardless, by
+    :func:`detect_aged_out_gap`. RainViewer: max(2, 600/300) = 2, as before;
+    Météo-France: max(2, 300/60) = 5.
+    """
+    per_frame = math.ceil(provider.frame_interval / provider.poll_interval)
+    return max(settings.GAP_OPEN_AFTER_FAILURES, per_frame)
 
 
 def _failures_key(provider_name: str) -> str:

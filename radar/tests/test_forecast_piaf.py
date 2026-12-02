@@ -199,6 +199,24 @@ async def test_persistent_5xx_gives_up():
 
 
 @respx.mock
+async def test_suspended_endpoint_fails_the_tick_without_retry():
+    """The gateway's 303001 fault outlasts any in-tick retry: give up at once."""
+    fault = {
+        "code": "303001",
+        "type": "Status report",
+        "message": "Runtime Error",
+        "description": (
+            "Currently , Address endpoint : [ Name : PrevisionImmediatePrecipitations--"
+            "v1.0_APIproductionEndpoint ] [ State : SUSPENDED ]"
+        ),
+    }
+    route = respx.get(URL).mock(return_value=httpx.Response(500, json=fault))
+    with pytest.raises(ForecastUnavailable, match="suspended"):
+        await _download(piaf.PiafSource(FakeAuth()))
+    assert route.call_count == 1
+
+
+@respx.mock
 async def test_5xx_logs_url_status_and_redacted_body(caplog):
     respx.get(URL).mock(return_value=httpx.Response(502, text="gateway saw Bearer tok-1"))
     with (
