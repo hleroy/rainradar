@@ -274,6 +274,30 @@ def test_tile_index_cached_on_second_call():
     assert meteofrance_render.tile_index(5, 16, 11, other_geo) is not first
 
 
+def test_padded_tile_index_extends_into_the_neighbours():
+    """A padded window is the tile plus a margin, and its centre is the plain tile.
+
+    The margin must be the neighbouring tiles' own pixels: the padded window's first
+    row is the north neighbour's last-but-``pad`` row, so a blur over it sees what the
+    neighbour sees.
+    """
+    geo = parse_grid(build_odim()[0]).geo
+    pad = 4
+    row, col, valid = meteofrance_render.tile_index(7, 64, 44, geo, pad)
+    assert row.shape == (256 + 2 * pad, 256 + 2 * pad)
+
+    inner = (slice(pad, pad + 256), slice(pad, pad + 256))
+    plain = meteofrance_render.tile_index(7, 64, 44, geo)
+    for padded_arr, plain_arr in zip((row, col, valid), plain, strict=True):
+        assert np.array_equal(padded_arr[inner], plain_arr)
+
+    north_row, north_col, _ = meteofrance_render.tile_index(7, 64, 43, geo)
+    assert np.array_equal(row[:pad, pad : pad + 256], north_row[256 - pad :])
+    assert np.array_equal(col[:pad, pad : pad + 256], north_col[256 - pad :])
+    # Padding keys its own cache entry rather than shadowing the plain one.
+    assert meteofrance_render.tile_index(7, 64, 44, geo) is plain
+
+
 # -- downsampling / anti-aliasing (the mip pyramid) ---------------------------
 
 STORM_LAT, STORM_LON = 48.85, 2.35  # Paris

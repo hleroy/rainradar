@@ -11,6 +11,8 @@ Covers three things the design depends on:
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -230,3 +232,51 @@ def test_wash_adds_coverage_where_there_is_no_rain():
 
     assert all(v is None for v in rain_only.values()), "dry grid should paint nothing"
     assert any(v is not None for v in composite.values())
+
+
+# -- tile seams ----------------------------------------------------------------
+
+
+def _pixel_lat(z: int, global_py: float) -> float:
+    n_pix = 256 * 2**z
+    return math.degrees(math.atan(math.sinh(math.pi * (1.0 - 2.0 * global_py / n_pix))))
+
+
+def test_blur_crosses_tile_edges():
+    """Regression: each tile must be blurred with its neighbours' pixels in view.
+
+    The 62 tiles are rendered one by one. When each 256x256 window was blurred
+    alone, the kernel was zero-padded at the tile border, so an echo just across an
+    edge never bled into the next tile. The wash (sigma 3.2, averaged in linear Z
+    where one strong cell dominates) then showed a hard step on every z7 tile edge.
+    Overzoomed in the browser, that reads as the field being misaligned between
+    tiles.
+
+    Here one strong cell sits eight pixels south of the edge between z7 tiles
+    (64, 43) and (64, 44), inside the wash kernel's 10-pixel radius. Its skirt must
+    reach into the northern tile, continuing the southern tile's profile across the
+    edge without a step. The distance is chosen so that a margin narrower than the
+    kernel (not only a missing one) fails too.
+    """
+    assert mfr._blur_radius(mfr.WASH_LUT.sigma) == 10  # the distance below assumes it
+    rain = mfr.parse_grid(rain_h5())
+    side = 1280  # 1 km cells over the fixture's 1280 km extent
+    field = np.full((side, side), NO_ECHO_DBZ)
+    wash = _wash_grid(field, rain)
+
+    z, tx, edge_ty = 7, 64, 44
+    lat = _pixel_lat(z, edge_ty * 256 + 8.5)
+    lon = (tx * 256 + 128.5) / (256 * 2**z) * 360.0 - 180.0
+    px, py = mfr.transformer_for(wash.geo.projdef).transform(lon, lat)
+    r = math.floor((wash.geo.y_ul - py) / wash.geo.yscale)
+    c = math.floor((px - wash.geo.x_ul) / wash.geo.xscale)
+    wash.field[r, c] = 30.0
+
+    layer = mfr._layer(wash, lambda: wash.field, mfr.WASH_LUT)
+    north = mfr._render_layer(layer, z, tx, edge_ty - 1)
+    south = mfr._render_layer(layer, z, tx, edge_ty)
+
+    # The column through the cell, read north to south across the edge.
+    alpha = np.concatenate([north[-8:, 128, 3], south[:7, 128, 3]]).astype(int)
+    assert alpha[7] > 0, "the echo's skirt must reach across the tile edge"
+    assert np.all(np.diff(alpha) >= 0), f"step at the tile edge: {alpha.tolist()}"
