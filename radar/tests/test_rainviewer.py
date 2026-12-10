@@ -10,6 +10,7 @@ import pytest
 import respx
 from django.conf import settings
 
+from radar import cache
 from radar.providers import rainviewer
 from radar.providers.base import FramesUnavailable
 from radar.providers.base import RateLimited
@@ -89,7 +90,7 @@ async def test_malformed_frame_path_is_skipped():
         "radar": {
             "past": [
                 {"time": 1683790200, "path": "/v2/radar/1683790200"},
-                {"time": 1683790800, "path": "/../../etc/passwd"},
+                {"time": 1683790800, "path": "/v2/radar/../../not-a-radar-path"},
             ],
         },
     }
@@ -243,6 +244,112 @@ async def test_frames_429_is_a_failure_not_a_body(monkeypatch):
         await provider.get_frames()
 
     assert rainviewer.cooldown_remaining() > 0
+
+
+# A 200 whose body is not UTF-8, the shape of the 2026-12-04 crash: a byte at
+# position 1 opening a multi-byte sequence that the next byte doesn't continue.
+GARBLED_BODY = b"{\xef(\x00\x01garbled upstream body"
+
+
+@respx.mock
+async def test_frames_non_json_200_is_a_failure_and_never_cached(monkeypatch):
+    # Regression: json.loads raised UnicodeDecodeError, which escaped get_frames,
+    # crashed poll_radar, and — the body having been cached before parsing —
+    # would have 500ed every view for the cache TTL.
+    monkeypatch.setattr(rainviewer.asyncio, "sleep", _noop)
+    route = respx.get(settings.RAINVIEWER_API_URL).mock(
+        return_value=httpx.Response(200, content=GARBLED_BODY),
+    )
+    provider = RainViewerProvider()
+
+    with pytest.raises(FramesUnavailable):
+        await provider.get_frames()
+
+    assert route.call_count == len(rainviewer._FRAMES_BACKOFFS) + 1  # retried like a 5xx
+    assert await cache.get_bytes(cache.frames_key("rainviewer")) is None
+
+
+@respx.mock
+async def test_frames_non_json_200_is_retried(monkeypatch, sample_weather_maps):
+    monkeypatch.setattr(rainviewer.asyncio, "sleep", _noop)
+    respx.get(settings.RAINVIEWER_API_URL).mock(
+        side_effect=[
+            httpx.Response(200, content=GARBLED_BODY),
+            httpx.Response(200, json=sample_weather_maps),
+        ],
+    )
+    provider = RainViewerProvider()
+
+    frames = await provider.get_frames()
+
+    assert [f.timestamp for f in frames] == EXPECTED_TIMESTAMPS
+    assert await cache.get_bytes(cache.frames_key("rainviewer")) is not None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"[]",  # a list, not an object
+        b'{"radar": []}',  # "radar" not an object
+        b'{"radar": {"past": [{"time": 1683790200}]}}',  # item without "path"
+        b'{"radar": {"past": [{"time": "soon", "path": "/v2/radar/abc"}]}}',  # bad time
+        b'{"host": 42, "radar": {"past": [{"time": 1, "path": "/v2/radar/a"}]}}',  # bad host
+        # Parses, but lists no usable frame: an error page must not pass as healthy.
+        b'{"message": "Forbidden"}',
+        b'{"radar": {"past": []}}',
+        b'{"radar": {"past": [{"time": 1, "path": "/v2/radar/../../not-a-radar-path"}]}}',
+    ],
+)
+@respx.mock
+async def test_frames_wrong_shape_json_is_a_failure(monkeypatch, body):
+    monkeypatch.setattr(rainviewer.asyncio, "sleep", _noop)
+    respx.get(settings.RAINVIEWER_API_URL).mock(return_value=httpx.Response(200, content=body))
+    provider = RainViewerProvider()
+
+    with pytest.raises(FramesUnavailable):
+        await provider.get_frames()
+
+
+@respx.mock
+async def test_bad_body_leaves_tile_state_untouched(monkeypatch, sample_weather_maps):
+    # A body that fails halfway through must not leave the provider pointing at a
+    # partial path map: the last good parse stays in force.
+    monkeypatch.setattr(rainviewer.asyncio, "sleep", _noop)
+    route = respx.get(settings.RAINVIEWER_API_URL).mock(
+        return_value=httpx.Response(200, json=sample_weather_maps),
+    )
+    provider = RainViewerProvider()
+    await provider.get_frames()
+    good_paths = dict(provider._paths)
+    await cache.get_client().delete(cache.frames_key("rainviewer"))
+
+    route.mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "host": "https://tilecache.rainviewer.com",
+                "radar": {"past": [{"time": 1, "path": "/v2/radar/x"}, {"time": 2}]},
+            },
+        ),
+    )
+    with pytest.raises(FramesUnavailable):
+        await provider.get_frames()
+
+    assert provider._paths == good_paths
+
+
+@respx.mock
+async def test_unparseable_cached_body_is_refetched(sample_weather_maps):
+    await cache.set_bytes(cache.frames_key("rainviewer"), GARBLED_BODY, 60)
+    route = respx.get(settings.RAINVIEWER_API_URL).mock(
+        return_value=httpx.Response(200, json=sample_weather_maps),
+    )
+    provider = RainViewerProvider()
+
+    frames = await provider.get_frames()
+
+    assert route.call_count == 1
+    assert [f.timestamp for f in frames] == EXPECTED_TIMESTAMPS
 
 
 def test_tile_backoff_uses_standard_progression():

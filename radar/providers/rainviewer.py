@@ -181,23 +181,40 @@ class RainViewerProvider:
 
         Cache hit -> parse and return without hitting upstream. Cache
         miss -> fetch with retry; on exhaustion raise FramesUnavailable.
+
+        An unparseable body never escapes as anything but FramesUnavailable, and
+        is never cached: poll_radar counts it as a fetch failure (and gaps on a
+        sustained run of them), and the views map it to 503 rather than 500.
         """
         key = cache.frames_key(self.name)
         cached = await cache.get_bytes(key)
         if cached is not None:
-            return self._parse_frames(cached)
+            frames = self._parse_frames(cached)
+            if frames is not None:
+                return frames  # a cached body that no longer parses => refetch below
 
-        body = await self._fetch_frames_json()
-        if body is None:
+        fetched = await self._fetch_frames_json()
+        if fetched is None:
             # Last-ditch: another worker may have populated the cache meanwhile.
             cached = await cache.get_bytes(key)
             if cached is not None:
-                return self._parse_frames(cached)
+                frames = self._parse_frames(cached)
+                if frames is not None:
+                    return frames
             raise FramesUnavailable
+        body, frames = fetched
+        # Cache only a body that parsed, so a bad one is retried on the next call
+        # instead of being pinned (and re-served to every view) for the TTL.
         await cache.set_bytes(key, body, settings.FRAMES_CACHE_TTL)
-        return self._parse_frames(body)
+        return frames
 
-    async def _fetch_frames_json(self) -> bytes | None:
+    async def _fetch_frames_json(self) -> tuple[bytes, list[Frame]] | None:
+        """Fetch and parse the frames JSON; ``(body, frames)``, or None on exhaustion.
+
+        A 200 whose body does not parse (a CDN error page, a truncated or garbled
+        response) is retried like a 5xx, not returned: the caller would otherwise
+        cache it and every reader would fail on it for the TTL.
+        """
         url = settings.RAINVIEWER_API_URL
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             for attempt in range(len(_FRAMES_BACKOFFS) + 1):
@@ -219,26 +236,58 @@ class RainViewerProvider:
                         )
                         return None
                     if resp.status_code < 500:  # noqa: PLR2004
-                        return resp.content
-                    logger.warning("RainViewer frames %s -> HTTP %s", url, resp.status_code)
+                        frames = self._parse_frames(resp.content)
+                        if frames is not None:
+                            return resp.content, frames
+                        logger.warning(
+                            "RainViewer frames %s -> HTTP %s with an unparseable body "
+                            "(content-type %r, %d bytes, starts %r)",
+                            url,
+                            resp.status_code,
+                            resp.headers.get("Content-Type"),
+                            len(resp.content),
+                            resp.content[:16],
+                        )
+                    else:
+                        logger.warning("RainViewer frames %s -> HTTP %s", url, resp.status_code)
                 if attempt < len(_FRAMES_BACKOFFS):
                     await asyncio.sleep(_FRAMES_BACKOFFS[attempt])
         return None
 
-    def _parse_frames(self, body: bytes) -> list[Frame]:
-        data = json.loads(body)
-        self._host = self._safe_host(data.get("host"))
-        past = data.get("radar", {}).get("past", []) or []
-        frames: list[Frame] = []
-        self._paths = {}
-        for item in past:
-            path = item["path"]
-            if not _PATH_RE.match(path):
-                logger.warning("RainViewer: skipping frame with unexpected path %r", path)
-                continue
-            ts = int(item["time"])
-            self._paths[ts] = path
-            frames.append(Frame(timestamp=ts, ref=path))
+    def _parse_frames(self, body: bytes) -> list[Frame] | None:
+        """Parse the frames JSON; None if it is not valid frames JSON or lists no frame.
+
+        Instance state (tile host + path map) is only replaced on success, so a bad
+        body can't leave ``tile_url`` half-pointed at a list that never parsed.
+        """
+        try:
+            data = json.loads(body)
+            host = self._safe_host(data.get("host"))
+            past = data.get("radar", {}).get("past", []) or []
+            frames: list[Frame] = []
+            paths: dict[int, str] = {}
+            for item in past:
+                path = item["path"]
+                if not _PATH_RE.match(path):
+                    logger.warning("RainViewer: skipping frame with unexpected path %r", path)
+                    continue
+                ts = int(item["time"])
+                paths[ts] = path
+                frames.append(Frame(timestamp=ts, ref=path))
+        # ValueError covers UnicodeDecodeError and JSONDecodeError (a non-JSON body);
+        # the others are valid JSON in the wrong shape (a list, a non-dict "radar",
+        # an item without "path"/"time").
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            logger.warning("RainViewer frames: unparseable body (%s)", type(exc).__name__)
+            return None
+        if not frames:
+            # RainViewer always publishes ~2 h of past frames, so an empty index is a
+            # bad body (e.g. a 4xx JSON error page), not a quiet sky. Accepting it would
+            # reset the failure counter and close gaps while archiving nothing.
+            logger.warning("RainViewer frames: body has no usable past frames")
+            return None
+        self._host = host
+        self._paths = paths
         frames.sort(key=lambda f: f.timestamp)
         return frames
 

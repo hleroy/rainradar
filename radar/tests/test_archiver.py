@@ -290,6 +290,25 @@ async def test_upstream_failure_opens_then_closes_ongoing_gap(
 
 
 @respx.mock
+async def test_non_json_frames_body_is_a_counted_failure_not_a_crash(tile_root, monkeypatch):
+    # Regression (2026-12-04): a 200 whose body wasn't UTF-8 raised UnicodeDecodeError
+    # out of poll_radar, so the failure was a job_crashed, never counted toward a gap.
+    monkeypatch.setattr(rainviewer.asyncio, "sleep", _noop)
+    provider = get_active_provider()
+    respx.get(settings.RAINVIEWER_API_URL).mock(
+        return_value=httpx.Response(200, content=b"{\xef(garbled"),
+    )
+
+    for _ in range(archiver._gap_open_threshold(provider)):
+        stats = await archiver.poll_radar(provider)
+        assert stats["ok"] is False
+
+    open_gaps = [g async for g in ArchiveGap.objects.filter(gap_end__isnull=True)]
+    assert len(open_gaps) == 1
+    assert open_gaps[0].reason == archiver.GAP_REASON_UNREACHABLE
+
+
+@respx.mock
 async def test_meteofrance_gap_waits_for_a_whole_frame_interval(tile_root, monkeypatch):
     """Polled every minute, Météo-France needs 5 failed polls (one 5-min frame), not 2.
 
