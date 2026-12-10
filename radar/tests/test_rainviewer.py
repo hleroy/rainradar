@@ -90,7 +90,7 @@ async def test_malformed_frame_path_is_skipped():
         "radar": {
             "past": [
                 {"time": 1683790200, "path": "/v2/radar/1683790200"},
-                {"time": 1683790800, "path": "/../../etc/passwd"},
+                {"time": 1683790800, "path": "/v2/radar/../../not-a-radar-path"},
             ],
         },
     }
@@ -297,7 +297,7 @@ async def test_frames_non_json_200_is_retried(monkeypatch, sample_weather_maps):
         # Parses, but lists no usable frame: an error page must not pass as healthy.
         b'{"message": "Forbidden"}',
         b'{"radar": {"past": []}}',
-        b'{"radar": {"past": [{"time": 1, "path": "/../../etc/passwd"}]}}',
+        b'{"radar": {"past": [{"time": 1, "path": "/v2/radar/../../not-a-radar-path"}]}}',
     ],
 )
 @respx.mock
