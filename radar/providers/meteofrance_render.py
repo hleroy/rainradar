@@ -297,12 +297,16 @@ def transformer_for(projdef: str) -> pyproj.Transformer:
     return transformer
 
 
-def _tile_lonlat(z: int, x: int, y: int) -> tuple[np.ndarray, np.ndarray]:
-    """Longitudes (per column) and latitudes (per row) of the tile's pixel centres."""
+def _tile_lonlat(z: int, x: int, y: int, pad: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """Longitudes (per column) and latitudes (per row) of the tile's pixel centres.
+
+    ``pad`` extends the window by that many pixels on every side, into the
+    neighbouring tiles — see :func:`tile_index`.
+    """
     n_pix = TILE_PX * (2**z)
-    idx = np.arange(TILE_PX, dtype=np.float64) + 0.5
-    gx = x * TILE_PX + idx  # (256,)
-    gy = y * TILE_PX + idx  # (256,)
+    idx = np.arange(-pad, TILE_PX + pad, dtype=np.float64) + 0.5
+    gx = x * TILE_PX + idx  # (256 + 2*pad,)
+    gy = y * TILE_PX + idx  # (256 + 2*pad,)
     lon = gx / n_pix * 360.0 - 180.0
     lat = np.degrees(np.arctan(np.sinh(math.pi * (1.0 - 2.0 * gy / n_pix))))
     return lon, lat
@@ -313,27 +317,35 @@ def tile_index(
     x: int,
     y: int,
     geo: GridGeo,
+    pad: int = 0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Map a tile's 256x256 pixels to nearest grid (row, col), with a validity mask.
+    """Map a tile's pixels to nearest grid (row, col), with a validity mask.
 
-    Cached process-wide keyed by ``(z, x, y, geo)`` — the projection and grid
+    The window is the tile's 256x256 pixels plus a ``pad``-pixel margin on every
+    side, taken from the neighbouring tiles. The renderer pads by the blur kernel's
+    radius so the smoothing sees the same neighbourhood a pixel has in the adjacent
+    tile: without it, each tile is blurred in isolation and every tile edge becomes
+    a visible seam (see :func:`_render_layer`).
+
+    Cached process-wide keyed by ``(z, x, y, geo, pad)`` — the projection and grid
     geometry are fixed, so each tile's mapping is computed once ever. A geo
     change (different projdef/scale/origin) keys a fresh entry.
     """
-    key = (z, x, y, geo)
+    key = (z, x, y, geo, pad)
     cached = _index_cache.get(key)
     if cached is not None:
         return cached
 
-    lon, lat = _tile_lonlat(z, x, y)
-    lon2d = np.broadcast_to(lon, (TILE_PX, TILE_PX))
-    lat2d = np.broadcast_to(lat[:, None], (TILE_PX, TILE_PX))
+    side = TILE_PX + 2 * pad
+    lon, lat = _tile_lonlat(z, x, y, pad)
+    lon2d = np.broadcast_to(lon, (side, side))
+    lat2d = np.broadcast_to(lat[:, None], (side, side))
     px, py = transformer_for(geo.projdef).transform(lon2d, lat2d)
 
     # int32, not int64: the cache holds one entry per (tile, geo) and a second product
-    # doubles that to ~124 live entries, each 256x256. Grid indices peak in the low
-    # thousands, so the wider dtype would cost ~70 MB of resident memory per process
-    # (the web container pays it too, on the fallback tile path) for no reach.
+    # doubles that to ~124 live entries, each 256x256 plus its blur margin. Grid indices
+    # peak in the low thousands, so the wider dtype would cost ~70 MB of resident memory
+    # per process (the web container pays it too, on the fallback tile path) for no reach.
     col = np.floor((px - geo.x_ul) / geo.xscale).astype(np.int32)
     row = np.floor((geo.y_ul - py) / geo.yscale).astype(np.int32)  # y_ul is the north edge
     valid = (col >= 0) & (col < geo.xsize) & (row >= 0) & (row < geo.ysize)
@@ -521,6 +533,13 @@ def mip_level(z: int, y: int, geo: GridGeo, n_levels: int) -> int:
     return min(int(math.log2(ratio)), n_levels - 1)
 
 
+def _blur_radius(sigma: float) -> int:
+    """Half-width of the Gaussian kernel for ``sigma`` (0 when there is no blur)."""
+    if sigma <= 0:
+        return 0
+    return max(1, math.ceil(3.0 * sigma))
+
+
 def _gaussian_blur(field: np.ndarray, sigma: float) -> np.ndarray:
     """Separable Gaussian blur with NaN treated as absent (normalised convolution).
 
@@ -532,7 +551,7 @@ def _gaussian_blur(field: np.ndarray, sigma: float) -> np.ndarray:
     """
     if sigma <= 0:
         return field
-    radius = max(1, math.ceil(3.0 * sigma))
+    radius = _blur_radius(sigma)
     offsets = np.arange(-radius, radius + 1)
     weights = np.exp(-(offsets**2) / (2.0 * sigma * sigma))
 
@@ -607,13 +626,26 @@ class _Layer:
 
 
 def _render_layer(layer: _Layer, z: int, x: int, y: int) -> np.ndarray:
-    """Sample, smooth and colour-map one layer into an RGBA array for one tile."""
+    """Sample, smooth and colour-map one layer into an RGBA array for one tile.
+
+    The field is sampled with a margin one kernel radius wide, blurred, and then
+    cropped back to 256x256. Every output pixel's blur window then lies entirely
+    inside the sampled area, so a tile's edge pixels match what its neighbour would
+    compute for the same place. Blurring the bare tile instead zero-pads the kernel
+    at the border, so rain just across an edge never bleeds in. That is a visible
+    seam, and it is worst for the wash, whose wide kernel and linear-Z averaging let
+    one strong cell dominate its surroundings.
+    """
     levels, lut = layer.levels, layer.lut
     level = mip_level(z, y, levels[0][1], len(levels))
     values, geo = levels[level]
-    row, col, valid = tile_index(z, x, y, geo)
+    pad = _blur_radius(lut.sigma)
+    row, col, valid = tile_index(z, x, y, geo, pad)
     sampled = np.where(valid, values[row, col].astype(np.float64), np.nan)
     sampled = _smooth(sampled, lut)
+    if pad:
+        inner = (slice(pad, pad + TILE_PX), slice(pad, pad + TILE_PX))
+        sampled, valid = sampled[inner], valid[inner]
     visible = valid & ~np.isnan(sampled) & (sampled >= lut.floor)
     return _colorize(np.nan_to_num(sampled), visible, lut)
 

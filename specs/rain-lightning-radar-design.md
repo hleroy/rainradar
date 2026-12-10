@@ -400,7 +400,10 @@ Design choices worth recording:
   accumulation is converted to an hourly rate before mapping.
 - **Output-space smoothing.** The composite is a 500 m step function, visibly blocky next
   to RainViewer's. A modest Gaussian in tile space removes the blockiness without melting
-  cells into blobs.
+  cells into blobs. Each tile is sampled with a margin one kernel radius wide, blurred,
+  then cropped. If a bare 256×256 tile were blurred, the kernel would be zero-padded at
+  its border, and every tile edge would show as a seam where the field looks offset.
+  The seam is worst for the wash's wide, linear-Z kernel.
 
 ### 5.5 The reflectivity wash
 
