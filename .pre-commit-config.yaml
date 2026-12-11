@@ -54,7 +54,7 @@ repos:
         require_serial: true
 
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: v2.31.1
+    rev: v2.31.4
     hooks:
       - id: pyproject-fmt
 
