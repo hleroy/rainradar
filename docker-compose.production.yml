@@ -78,7 +78,7 @@ services:
 
   redis:
     # Digest-pinned (tags are mutable); Dependabot refreshes it after its cooldown.
-    image: docker.io/redis:8.10@sha256:1f88291b4c57bdf249f02eb085a8669889b2d2954e91d4de5118a5da6b78dd53
+    image: docker.io/redis:8.12@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
     # No persistence (RDB/AOF off): Redis holds only reconstructible cache state
     # — frames JSON, the archived set, the range cache, and gauges.
     command: redis-server --save "" --appendonly no
