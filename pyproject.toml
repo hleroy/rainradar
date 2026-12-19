@@ -28,13 +28,13 @@ dependencies = [
   "httpx==0.29.0",
   "numpy==2.5.5",
   "pillow==13.0.0",
-  "psycopg[c]==3.3.9",
+  "psycopg[c]==3.3.10",
   "pyproj==3.8.0",
   # Web Push sender for background storm alerts. Synchronous (requests-based);
   # the evaluator wraps every send in asyncio.to_thread. Pulls py-vapid + cryptography.
   "pywebpush==2.5.0",
   "redis==8.2.0",
-  "uvicorn[standard]==0.55.0",
+  "uvicorn[standard]==0.56.0",
   "uvicorn-worker==0.4.0",
   # WebSocket client for the Blitzortung lightning ingester. httpx cannot
   # do WebSockets, hence the dedicated dep.
