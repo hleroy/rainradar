@@ -1439,7 +1439,15 @@ The app **instruments only**. It emits:
   `http_status` and `response_body` (whitespace-collapsed, truncated to 500 characters,
   bearer token redacted), so an upstream 5xx says which request failed and what the
   server answered.
-- **Météo-France frame cost** decomposes via those last two. `poll_complete.duration_ms`
+- **Log levels keep the stream to what changed.** `poll_start` is DEBUG, and
+  `poll_complete` is INFO only for a poll that archived a frame (DEBUG otherwise): most
+  Météo-France polls, one a minute, find nothing new, and poll liveness is the
+  `radar_last_poll_timestamp` gauge, not a log line. The `httpx` and `apscheduler`
+  loggers are raised to WARNING (`QUIET_LOGGERS` in `config/settings/base.py`): at INFO
+  they wrote one line per upstream request and two per job run, ~80% of the archiver's
+  output. Nothing is lost by it: every non-OK upstream answer has its own WARNING (above),
+  and APScheduler reports missed or skipped runs at WARNING.
+- **Météo-France frame cost** decomposes via `frame_downloaded` / `frame_rendered`. `poll_complete.duration_ms`
   is a whole poll — catalog GET, both product downloads, decode, render and the disk
   writes of *every* frame that poll archived — so it can never answer "what does the
   reflectivity wash cost?". `frame_downloaded` carries `download_ms` + product sizes;

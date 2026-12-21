@@ -1,6 +1,7 @@
 from .base import *  # noqa: F403
 from .base import DATABASES
 from .base import METEOFRANCE_APPLICATION_ID
+from .base import QUIET_LOGGERS
 from .base import REDIS_URL
 from .base import VAPID_PRIVATE_KEY
 from .base import VAPID_PUBLIC_KEY
@@ -105,11 +106,10 @@ LOGGING = {
     },
     "root": {"level": "INFO", "handlers": ["console"]},
     "loggers": {
-        "django.security.DisallowedHost": {
-            "level": "ERROR",
-            "handlers": ["console"],
-            "propagate": True,
-        },
+        **QUIET_LOGGERS,
+        # No handler of its own: it propagates to root's console, so naming
+        # "console" here too printed every record twice.
+        "django.security.DisallowedHost": {"level": "ERROR"},
     },
 }
 

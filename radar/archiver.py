@@ -322,7 +322,9 @@ async def poll_radar(provider=None) -> dict:
     """One poll cycle: backfill new frames, detect/close gaps, update gauges."""
     provider = provider or get_active_provider()
     t0 = time.monotonic()
-    emit(logger, logging.INFO, "poll_start", provider=provider.name)
+    # DEBUG: it carries nothing poll_complete / fetch_failed don't, and the
+    # Météo-France poll runs every minute.
+    emit(logger, logging.DEBUG, "poll_start", provider=provider.name)
 
     # 1. Live ~2h past window.
     try:
@@ -404,9 +406,11 @@ async def poll_radar(provider=None) -> dict:
     await cache.set_last_poll(provider.name, now_epoch)
 
     duration_ms = int((time.monotonic() - t0) * 1000)
+    # Only a poll that archived something is news: most Météo-France polls find
+    # no new frame. Liveness is the radar_last_poll_timestamp gauge, not this line.
     emit(
         logger,
-        logging.INFO,
+        logging.INFO if archived_now else logging.DEBUG,
         "poll_complete",
         provider=provider.name,
         frames_seen=len(frames),
