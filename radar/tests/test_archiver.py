@@ -5,6 +5,7 @@ Upstream HTTP mocked with respx; tile root pointed at ``tmp_path``; no network.
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import UTC
 from datetime import datetime
@@ -236,6 +237,33 @@ async def test_gap_detected_when_frames_aged_out(tile_root, sample_weather_maps,
     # Re-poll must not duplicate the gap.
     await archiver.poll_radar(provider)
     assert await ArchiveGap.objects.acount() == 1
+
+
+@respx.mock
+async def test_only_a_poll_that_archived_logs_at_info(
+    tile_root,
+    sample_weather_maps,
+    png_bytes,
+    caplog,
+):
+    """poll_start is DEBUG; poll_complete is INFO only when a frame was archived.
+
+    Most Météo-France polls (every minute) find nothing new, and those two lines
+    per poll were a tenth of the archiver's output.
+    """
+    _mock_frames(sample_weather_maps)
+    respx.get(url__regex=TILE_RE).mock(return_value=httpx.Response(200, content=png_bytes))
+    provider = get_active_provider()
+
+    def levels(event):
+        return [r.levelno for r in caplog.records if getattr(r, "event", None) == event]
+
+    with caplog.at_level(logging.DEBUG, logger="radar.archiver"):
+        await archiver.poll_radar(provider)  # archives the 3 frames
+        await archiver.poll_radar(provider)  # nothing new
+
+    assert levels("poll_start") == [logging.DEBUG, logging.DEBUG]
+    assert levels("poll_complete") == [logging.INFO, logging.DEBUG]
 
 
 @respx.mock

@@ -156,6 +156,17 @@ SILENCED_SYSTEM_CHECKS = ["mail.E001"]
 # ------------------------------------------------------------------------------
 # The "json" formatter (structured one-line JSON) is registered here and
 # selected by production.py; local/dev keeps "verbose" for readability.
+#
+# Third-party loggers that narrate routine success at INFO are raised to WARNING:
+# httpx logs one line per request (62 tiles a RainViewer frame, every PIAF lead
+# and probe) and APScheduler two per job run (the forecast tick is 20 s). Together
+# they were ~80% of the archiver's output. Failures stay visible: our own code
+# logs a WARNING for every non-OK upstream answer, and APScheduler logs missed or
+# skipped runs and crashed jobs at WARNING and above. production.py reuses this.
+QUIET_LOGGERS = {
+    "httpx": {"level": "WARNING"},
+    "apscheduler": {"level": "WARNING"},
+}
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -181,6 +192,7 @@ LOGGING = {
         },
     },
     "root": {"level": "INFO", "handlers": ["console"]},
+    "loggers": QUIET_LOGGERS,
 }
 
 # REDIS

@@ -100,6 +100,17 @@ def test_mailers_pass_the_system_checks():
     assert [e.id for e in issues if e.id.startswith("mail.") and not e.is_silenced()] == []
 
 
+def test_chatty_third_party_loggers_are_quiet():
+    """httpx (one line per request) and APScheduler (two per job run) log at WARNING.
+
+    They were ~80% of the archiver's output. Their warnings must still get through.
+    """
+    assert base_settings.LOGGING["loggers"] == base_settings.QUIET_LOGGERS
+    for name in ("httpx", "apscheduler.executors.default", "apscheduler.scheduler"):
+        assert not logging.getLogger(name).isEnabledFor(logging.INFO), name
+        assert logging.getLogger(name).isEnabledFor(logging.WARNING), name
+
+
 def test_emit_attaches_event_fields(caplog):
     logger = logging.getLogger("radar.test")
     with caplog.at_level(logging.INFO, logger="radar.test"):
