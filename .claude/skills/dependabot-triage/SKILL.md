@@ -96,7 +96,8 @@ the diff.
 ### Flag fresh releases
 
 `dependabot.yml` gives every ecosystem a **7-day cooldown** (14 for uv majors), so
-a routine version update never carries a release younger than that. A constituent
+a routine version update never carries a release younger than that, except for
+`ghcr.io` images (below). Any other constituent
 published **less than 7 days ago** therefore bypassed the cooldown — almost always
 because it is a **Dependabot security update** (those skip cooldown by design), or
 because someone triggered it by hand. That is exactly the release a supply-chain
@@ -104,6 +105,14 @@ attack would ship: an advisory creates urgency, and nobody has had time to look 
 artifact yet. Mark each such constituent **fresh** and run Step 2b on it on top of
 the normal research. The same applies to any PR that links a GHSA/CVE advisory or
 whose body says it fixes a vulnerability, whatever the release's age.
+
+**`ghcr.io` images never get the cooldown.** Dependabot has no verified publication
+date for that registry, so it skips the cooldown (job warning: "Cooldown was not
+applied"). This affects the `ghcr.io/astral-sh/uv` build image in both django
+Dockerfiles: a routine bump of it can be hours old. Always establish when the new
+digest was pushed; under 7 days is **fresh**, and a push date you cannot establish
+is REVIEW NEEDED. The image's `created` date does not count: it is a build time set
+by the publisher.
 
 ## Step 2 — Research each bump (mandatory, no shortcuts)
 
