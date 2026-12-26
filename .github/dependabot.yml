@@ -15,6 +15,10 @@
 # and open immediately, so a fix for a known advisory is never delayed — the
 # dependabot-triage skill gives those fresh releases extra scrutiny instead.
 #
+# Known gap: Dependabot has no verified publication date for ghcr.io images, so it
+# skips the cooldown for the `ghcr.io/astral-sh/uv` build image (the job warns
+# "Cooldown was not applied"). The dependabot-triage skill checks its age instead.
+#
 # Every update entry needs the block: declaring it explicitly (rather than relying
 # on Dependabot's implicit 3-day default) is what makes the policy reviewable and
 # keeps it from silently changing with the platform default.
