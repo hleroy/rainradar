@@ -179,6 +179,19 @@ def test_radar_clip_rides_the_zoom_animation():
     assert 'CACHE_VERSION = "v25"' not in _read("sw.js")  # shell changed (radar.js, app.css)
 
 
+def test_tiles_do_not_use_leaflets_additive_blending():
+    """`plus-lighter` draws a bright grid at tile seams in Chromium on fractional DPRs.
+
+    Our override has the same specificity as Leaflet's rule, so it only wins while
+    app.css is linked after leaflet.css.
+    """
+    css = _read("css", "app.css")
+    assert ".leaflet-container img.leaflet-tile {\n  mix-blend-mode: normal;\n}" in css
+    html = _read("index.html")
+    assert html.index("/static/vendor/leaflet.css") < html.index("/static/css/app.css")
+    assert 'CACHE_VERSION = "v28"' not in _read("sw.js")  # shell changed (app.css)
+
+
 # -- installable PWA + offline app shell -------------------------------------
 
 
