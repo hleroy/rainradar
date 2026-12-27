@@ -29,6 +29,15 @@ body {
   z-index: 0;
 }
 
+/* Undo Leaflet's `mix-blend-mode: plus-lighter` on tiles (vendor/leaflet.css). At a
+   fractional display scale (125%, 130%…) Chromium makes adjacent tiles overlap by part
+   of a pixel, and adding the two draws a bright grid over the map. With normal blending
+   a seam can let a little of the map's #ddd background through, which is invisible.
+   Same specificity as Leaflet's rule: it wins because app.css loads after leaflet.css. */
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal;
+}
+
 #topbar {
   position: absolute;
   top: 10px;
