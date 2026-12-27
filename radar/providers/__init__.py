@@ -5,7 +5,7 @@ Both radar providers can be live concurrently server-side.
 ``get_provider`` refuses a name that is not enabled (fail fast).
 ``get_active_provider()`` returns the instance named by ``RADAR_PROVIDER`` — the
 **default** provider used when a request carries no ``?provider=`` (default
-``rainviewer``).
+``meteofrance``).
 """
 
 from __future__ import annotations
@@ -38,7 +38,8 @@ def enabled_providers() -> list[str]:
     names = ["rainviewer"]
     if settings.METEOFRANCE_ENABLED:
         names.append("meteofrance")
-    return names
+    # Stable sort: the default moves to the front, the rest keep their order.
+    return sorted(names, key=lambda name: name != settings.RADAR_PROVIDER)
 
 
 def get_provider(name: str) -> RadarProvider:

@@ -45,6 +45,12 @@ def test_enabled_providers_includes_meteofrance_when_on():
         assert providers.enabled_providers() == ["rainviewer", "meteofrance"]
 
 
+def test_enabled_providers_lists_the_default_first():
+    with override_settings(METEOFRANCE_ENABLED=True, RADAR_PROVIDER="meteofrance"):
+        assert providers.enabled_providers() == ["meteofrance", "rainviewer"]
+        assert isinstance(providers.get_active_provider(), MeteoFranceProvider)
+
+
 def test_meteofrance_disabled_is_improperly_configured():
     # Not enabled ⇒ fail fast (not usable), never a silent fallback.
     with override_settings(METEOFRANCE_ENABLED=False), pytest.raises(ImproperlyConfigured):

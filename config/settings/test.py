@@ -2,7 +2,6 @@
 
 from .base import *  # noqa: F403
 from .base import METEOFRANCE_APPLICATION_ID
-from .base import METEOFRANCE_ENABLED
 from .base import METEOFRANCE_REFLECTIVITY_ENABLED
 from .base import PUSH_ALERTS_ENABLED
 from .base import TEMPLATES
@@ -57,12 +56,18 @@ UPSTREAM_TILE_MIN_INTERVAL = 0.0
 # forecast pointer, frame caches): sharing /0 made tests flaky and wiped the dev cache.
 REDIS_URL = "redis://redis:6379/1"
 
+# METEOFRANCE — pinned off, whatever base.py ships, so the suite needs no credential;
+# the default provider must be an enabled one, so it is pinned to RainViewer with it.
+# Tests that need Météo-France switch it on themselves.
+METEOFRANCE_ENABLED = False
+RADAR_PROVIDER = "rainviewer"
+
 # FORECAST — pinned off, whatever base.py ships: it requires METEOFRANCE_ENABLED,
 # which is off here, and the tests that need it switch both on themselves.
 FORECAST_ENABLED = False
 
-# Fail-fast guards (METEOFRANCE_ENABLED and PUSH_ALERTS_ENABLED are False in base,
-# FORECAST_ENABLED is pinned False above, so these pass — kept for consistency).
+# Fail-fast guards (PUSH_ALERTS_ENABLED is False in base, METEOFRANCE_ENABLED and
+# FORECAST_ENABLED are pinned False above, so these pass — kept for consistency).
 require_meteofrance_credentials(
     enabled=METEOFRANCE_ENABLED,
     application_id=METEOFRANCE_APPLICATION_ID,

@@ -1,6 +1,7 @@
 from .base import *  # noqa: F403
 from .base import FORECAST_ENABLED
 from .base import METEOFRANCE_APPLICATION_ID
+from .base import METEOFRANCE_ENABLED
 from .base import MIDDLEWARE
 from .base import PUSH_ALERTS_ENABLED
 from .base import VAPID_PRIVATE_KEY
@@ -42,10 +43,9 @@ CACHES = {
 # Poll faster so the dev archive fills quickly.
 POLL_INTERVAL = 120
 
-# Météo-France radar provider — enable in dev
+# Météo-France radar provider (enabled, and the default source, in base.py)
 # ------------------------------------------------------------------------------
-METEOFRANCE_ENABLED = True
-# ...including the REFLECTIVITE wash, so dev exercises the two-product composite.
+# Add the REFLECTIVITE wash, so dev exercises the two-product composite.
 METEOFRANCE_REFLECTIVITY_ENABLED = True
 
 # Fail-fast guards

@@ -3,7 +3,7 @@
 Pure, importable async functions so tests drive them directly without
 APScheduler (the scheduler bootstrap lives in
 ``management/commands/run_archiver.py``). All upstream access goes through
-``get_active_provider()`` — the archiver never imports a provider directly.
+the ``RadarProvider`` it is handed — the archiver never imports a provider directly.
 
 All time math is **UTC** and explicit (``datetime.now(tz=UTC)``,
 ``time.gmtime`` via :mod:`radar.storage`), independent of Django's display

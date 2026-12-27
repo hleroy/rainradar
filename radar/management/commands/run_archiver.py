@@ -49,7 +49,10 @@ class Command(BaseCommand):
 
         # Catch up immediately on startup (post-restart backfill self-heals
         # sub-window outages), then schedule the recurring jobs.
-        await _safe(archiver.poll_radar, "poll_radar")
+        # RainViewer is named explicitly: a bare poll_radar() polls the *default*
+        # provider, which may be Météo-France — polled by its own job below.
+        rv_provider = get_provider("rainviewer")
+        await _safe(lambda: archiver.poll_radar(rv_provider), "poll_radar")
 
         # Météo-France is a fourth failure domain: its own provider
         # instance, its own isolated poll job. Resolve it once so the startup
@@ -83,7 +86,7 @@ class Command(BaseCommand):
         scheduler.add_job(
             _safe,
             IntervalTrigger(seconds=settings.POLL_INTERVAL),
-            args=(archiver.poll_radar, "poll_radar"),
+            args=(lambda: archiver.poll_radar(rv_provider), "poll_radar"),
             id="poll_radar",
             misfire_grace_time=_MISFIRE_GRACE,
             coalesce=True,

@@ -240,7 +240,31 @@ async def test_run_schedules_meteofrance_job_when_enabled(monkeypatch, tile_root
     assert set(jobs) == {"poll_radar", "retention_janitor", "poll_radar_meteofrance"}
 
 
-async def _capture_jobs(monkeypatch, **flags) -> dict[str, tuple]:
+@pytest.mark.parametrize("default", ["rainviewer", "meteofrance"])
+async def test_each_poll_job_keeps_its_provider_whatever_the_default(
+    monkeypatch, tile_root, default
+):
+    """Making Météo-France the default must not stop RainViewer being archived."""
+    polled: list[str | None] = []
+
+    async def record_poll(provider=None):
+        polled.append(provider.name if provider else None)
+
+    with override_settings(
+        METEOFRANCE_ENABLED=True,
+        METEOFRANCE_APPLICATION_ID="dGVzdA==",
+        RADAR_PROVIDER=default,
+    ):
+        jobs = await _capture_jobs(monkeypatch, poll=record_poll)
+        assert polled == ["rainviewer", "meteofrance"]  # the startup catch-up
+
+        polled.clear()
+        await run_archiver._safe(*jobs["poll_radar"])
+        await run_archiver._safe(*jobs["poll_radar_meteofrance"])
+        assert polled == ["rainviewer", "meteofrance"]
+
+
+async def _capture_jobs(monkeypatch, poll=None, **flags) -> dict[str, tuple]:
     """Run the bootstrap with fakes; return each scheduled job's (callable, name) args."""
     jobs: dict[str, tuple] = {}
 
@@ -263,7 +287,7 @@ async def _capture_jobs(monkeypatch, **flags) -> dict[str, tuple]:
 
     monkeypatch.setattr(run_archiver, "AsyncIOScheduler", FakeScheduler)
     monkeypatch.setattr(run_archiver.asyncio, "Event", FakeEvent)
-    monkeypatch.setattr(run_archiver.archiver, "poll_radar", fake_poll)
+    monkeypatch.setattr(run_archiver.archiver, "poll_radar", poll or fake_poll)
     with override_settings(ARCHIVER_ENABLED=True, LIGHTNING_ENABLED=False, **flags):
         await run_archiver.Command()._run()
     return jobs

@@ -1,6 +1,7 @@
 from .base import *  # noqa: F403
 from .base import DATABASES
 from .base import METEOFRANCE_APPLICATION_ID
+from .base import METEOFRANCE_ENABLED
 from .base import QUIET_LOGGERS
 from .base import REDIS_URL
 from .base import VAPID_PRIVATE_KEY
@@ -113,13 +114,12 @@ LOGGING = {
     },
 }
 
-# Météo-France radar provider — enabled in production
+# Météo-France radar provider (enabled, and the default source, in base.py)
 # ------------------------------------------------------------------------------
-# Per-deployment flag, so the same value must hold for web + archiver; both read
-# this module. The paired secret (METEOFRANCE_APPLICATION_ID) comes from
+# Per-deployment flags, so the same values must hold for web + archiver; both read
+# this module. The provider's paired secret (METEOFRANCE_APPLICATION_ID) comes from
 # .envs/.production/.django on the host — see the fail-fast guard below.
-METEOFRANCE_ENABLED = True
-# ...including the REFLECTIVITE wash composited under the rain. Costs a second
+# Add the REFLECTIVITE wash composited under the rain. Costs a second
 # grid fetch per frame and extra tile bytes; degrades to rain-only on failure.
 METEOFRANCE_REFLECTIVITY_ENABLED = True
 # ...and the 1-hour PIAF forecast past the newest frame (radar/forecast, design doc
@@ -139,7 +139,7 @@ FORECAST_ENABLED = True
 PUSH_ALERTS_ENABLED = True
 
 # Fail fast when a feature flag is enabled without its credential. Every flag is
-# set above, so both guards are live: each one's paired env secret must be
+# on, here or in base.py, so both guards are live: each one's paired env secret must be
 # present in .envs/.production/.django or the container refuses to start.
 require_meteofrance_credentials(
     enabled=METEOFRANCE_ENABLED,
