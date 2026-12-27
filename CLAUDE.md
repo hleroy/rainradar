@@ -280,8 +280,8 @@ So, in an environment whose ambient Python is older (Claude Code on the web ship
 
 Deploys are **tag-triggered CD, not run by hand** — the full procedure (what
 "deploy" means as an instruction, rollbacks, the manual recovery fallback, the
-service topology, and enabling the dark `METEOFRANCE_*` / `PUSH_ALERTS_ENABLED` /
-`FORECAST_ENABLED` flags) lives in the `deploy` skill: [`.claude/skills/deploy/SKILL.md`](.claude/skills/deploy/SKILL.md).
+service topology, and enabling the dark `METEOFRANCE_REFLECTIVITY_ENABLED` /
+`PUSH_ALERTS_ENABLED` / `FORECAST_ENABLED` flags) lives in the `deploy` skill: [`.claude/skills/deploy/SKILL.md`](.claude/skills/deploy/SKILL.md).
 Migrations must be **backward-compatible (expand/contract)** — they run against the
 live DB before old containers are swapped.
 

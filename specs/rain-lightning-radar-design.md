@@ -231,16 +231,17 @@ Both providers can be live concurrently server-side. `enabled_providers()` is th
 of truth for which are usable right now, `RADAR_PROVIDER` names the *default* one used
 when a request carries no `?provider=`, and an unknown or disabled name is rejected with
 HTTP 400 rather than silently falling back. The default must itself be enabled (checked
-at startup), so `base.py`, where Météo-France is dark, names RainViewer; `local.py` and
-`production.py` enable Météo-France and make it the default. A browser's stored choice
-wins over the default. The archiver's two poll jobs each name their provider and never
-rely on the default, so both archives fill whichever one it is.
+at startup): `base.py` enables Météo-France and names it, and a deployment that turns
+`METEOFRANCE_ENABLED` off must set `RADAR_PROVIDER = "rainviewer"` with it, as `test.py`
+does. A browser's stored choice wins over the default. The archiver's two poll jobs each
+name their provider and never rely on the default, so both archives fill whichever one
+it is.
 
 ### 5.2 The two implementations
 
 |                 | RainViewer                                   | Météo-France `DPRadar`                                                       |
 | :-------------- | :------------------------------------------- | :--------------------------------------------------------------------------- |
-| Role            | Always enabled; default without Météo-France | `METEOFRANCE_ENABLED`; the default source in dev and production              |
+| Role            | Always enabled, selectable                   | Default source, `METEOFRANCE_ENABLED` (on by default)                        |
 | Upstream output | Display-ready XYZ **PNG tiles**              | Scientific grids: **ODIM HDF5** (rain), **BUFR** (reflectivity)              |
 | Units           | Pre-coloured image                           | Physical — *lame d'eau* 1/100 mm, reflectivity dBZ                           |
 | Geometry        | Web-Mercator tile pyramid                    | Cartesian mosaic (500 m / 1000 m), needs reprojection                        |
@@ -1356,14 +1357,14 @@ module, not in a `.env` file. `.envs/` follows the per-service tree convention
 | :--------------------------------- | :---------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------ |
 | `ARCHIVER_ENABLED`                 | Per-container role flag (env)             | off     | `run_archiver` — set true in the `archiver` service and nowhere else                                    |
 | `LIGHTNING_ENABLED`                | Per-container role flag (env)             | off     | Blitzortung ingest (archiver) **and** the layer advert / SSE / history (web)                            |
-| `METEOFRANCE_ENABLED`              | Per-deployment flag (settings constant)   | off     | The Météo-France provider, its poll job, and its entry in the `providers` advert                        |
+| `METEOFRANCE_ENABLED`              | Per-deployment flag (settings constant)   | on      | The Météo-France provider, its poll job, and its entry in the `providers` advert                        |
 | `METEOFRANCE_REFLECTIVITY_ENABLED` | Sub-flag of the above (settings constant) | off     | The REFLECTIVITE wash composited under the rain                                                         |
 | `PUSH_ALERTS_ENABLED`              | Per-deployment flag (settings constant)   | off     | Subscribe/unsubscribe endpoints, the push advert, and the archiver evaluator                            |
 | `FORECAST_ENABLED`                 | Per-deployment flag (settings constant)   | off     | The forecast job, the `forecast` advert's frames and `/forecast/` tiles; requires `METEOFRANCE_ENABLED` |
 
 The `Default` column is the value in `base.py`. Concrete settings modules override it
-per deployment: `production.py` turns every per-deployment flag on — both
-`METEOFRANCE_*` (the provider is live, wash included), `PUSH_ALERTS_ENABLED`
+per deployment: `production.py` turns the remaining per-deployment flags on —
+`METEOFRANCE_REFLECTIVITY_ENABLED` (the wash), `PUSH_ALERTS_ENABLED`
 (background Web Push on top of the always-on foreground alerts) and `FORECAST_ENABLED`.
 The forecast stays off in dev: a run costs 13 × 3.2 MB of downloads, ~12 GB a day, and
 running it locally with the production credential revokes production's token (the
@@ -1371,7 +1372,8 @@ running it locally with the production credential revokes production's token (th
 settings constants, they are not readable from the environment: putting one in
 `.envs/` looks like it works and is silently ignored.
 
-**Every flag ships dark and off means byte-identical previous behaviour.** A flag enabled
+**Every flag except `METEOFRANCE_ENABLED` ships dark** (Météo-France is the default
+source, so it ships on), **and off means byte-identical previous behaviour.** A flag enabled
 without its paired secret raises `ImproperlyConfigured` at settings import — deliberately
 module-level rather than a Django system check, so it fires for Uvicorn *and* for
 management commands rather than letting a misconfigured deployment start looking healthy.

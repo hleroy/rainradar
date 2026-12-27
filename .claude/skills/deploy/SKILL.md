@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Deploy Rain Radar to production, or work on production config. Covers the tag-triggered CD webhook, what "deploy" means as a maintainer instruction (cut a vX.Y.Z version via workflow_dispatch), rollbacks, the manual bring-up/recovery fallback, the production service topology, how to enable the dark feature flags (METEOFRANCE_ENABLED, METEOFRANCE_REFLECTIVITY_ENABLED, PUSH_ALERTS_ENABLED, FORECAST_ENABLED — the 1-hour PIAF forecast), and how to rotate the Météo-France credential (OAuth2 only — never an API key) and restart the containers that read it.
+description: Deploy Rain Radar to production, or work on production config. Covers the tag-triggered CD webhook, what "deploy" means as a maintainer instruction (cut a vX.Y.Z version via workflow_dispatch), rollbacks, the manual bring-up/recovery fallback, the production service topology, how to enable the dark feature flags (METEOFRANCE_REFLECTIVITY_ENABLED, PUSH_ALERTS_ENABLED, FORECAST_ENABLED — the 1-hour PIAF forecast), and how to rotate the Météo-France credential (OAuth2 only — never an API key) and restart the containers that read it.
 ---
 
 # Deploying Rain Radar
@@ -88,7 +88,7 @@ the archiver (the container that actually polls Météo-France) on the dead cred
 This touches no image and no migration, so it is a container recreate, not a deploy —
 don't cut a tag for it.
 
-`config/settings/production.py` sets `METEOFRANCE_ENABLED = True`, and
+`config/settings/base.py` sets `METEOFRANCE_ENABLED = True`, and
 `require_meteofrance_credentials` fails fast at startup when the variable is missing —
 so a blank or malformed paste means the container **refuses to boot** rather than
 degrading quietly. Verify after the recreate:
@@ -121,7 +121,7 @@ silently ignored.
 - **Bandwidth: ~12 GB a day** of downloads (13 × 3.2 MB per run, a run every 5 min;
   the server does not compress). Disk is a few tens of MB under `/data/forecast`, on the
   tile volume `django`, `archiver` and `nginx` already mount — no compose change.
-- It requires `METEOFRANCE_ENABLED` (already `True` in production); without it, settings
+- It requires `METEOFRANCE_ENABLED` (already `True` in `base.py`); without it, settings
   import raises `ImproperlyConfigured`.
 
 **Enable:** in `config/settings/production.py`, delete the `from .base import

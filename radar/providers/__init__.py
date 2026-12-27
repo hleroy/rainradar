@@ -4,8 +4,8 @@ Both radar providers can be live concurrently server-side.
 ``enabled_providers()`` is the source of truth for which are usable right now;
 ``get_provider`` refuses a name that is not enabled (fail fast).
 ``get_active_provider()`` returns the instance named by ``RADAR_PROVIDER`` — the
-**default** provider used when a request carries no ``?provider=`` (Météo-France
-wherever it is enabled, RainViewer otherwise).
+**default** provider used when a request carries no ``?provider=`` (default
+``meteofrance``).
 """
 
 from __future__ import annotations

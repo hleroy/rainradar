@@ -213,10 +213,10 @@ REDIS_SSL = False
 
 # RADAR — live view
 # ------------------------------------------------------------------------------
-# The DEFAULT provider (no ?provider= ⇒ that one). It must be an enabled one, so it is
-# RainViewer here, where Météo-France is dark; local.py and production.py enable
-# Météo-France and make it the default.
-RADAR_PROVIDER = "rainviewer"
+# The DEFAULT provider (no ?provider= ⇒ that one). It must be an enabled one, or
+# the app refuses to start: a module that turns METEOFRANCE_ENABLED off has to set this
+# to "rainviewer" too (test.py does). RainViewer is always enabled and selectable.
+RADAR_PROVIDER = "meteofrance"
 RAINVIEWER_API_URL = "https://api.rainviewer.com/public/weather-maps.json"
 RAINVIEWER_TILE_HOST = "https://tilecache.rainviewer.com"
 # Upstream-supplied tile hosts are honoured only if https and within this domain
@@ -239,12 +239,10 @@ FRAMES_LIVE_CACHE_TTL = 15
 
 # METEOFRANCE — the Météo-France radar provider
 # ------------------------------------------------------------------------------
-# METEOFRANCE_ENABLED is a per-deployment feature flag (same value in web +
-# archiver), so it is a settings constant, set in the concrete modules: False
-# here (the dark default, leaving RainViewer the only source), True in local.py so
-# dev exercises it and True in production.py. Its only env input is the secret
-# application ID.
-METEOFRANCE_ENABLED = False
+# METEOFRANCE_ENABLED is a per-deployment flag (same value in web + archiver), so it
+# is a settings constant. On here because Météo-France is the default provider; off
+# leaves RainViewer the only source. Its only env input is the secret application ID.
+METEOFRANCE_ENABLED = True
 # The portal "application ID" = base64(consumer_key:consumer_secret), used as
 # Basic auth on the token endpoint. Secret — never log it or the token. It comes from
 # an OAuth2 credential; a portal *API key* is a different thing the app cannot use.
@@ -477,10 +475,10 @@ PUSH_SUBS_REFRESH_SECONDS = 60  # evaluator refresh
 
 # FEATURE-FLAG FAIL-FAST GUARDS
 # ------------------------------------------------------------------------------
-# METEOFRANCE_ENABLED and PUSH_ALERTS_ENABLED are constants set per settings
-# module; their paired secrets stay in env. These helpers are called at the end
-# of each concrete settings module (local/production) AFTER the flag is set, so
-# the check sees the final value — not base's dark default. Module-level (not a
+# METEOFRANCE_ENABLED and PUSH_ALERTS_ENABLED are settings constants, which a
+# concrete module may override; their paired secrets stay in env. These helpers are
+# called at the end of each concrete settings module (local/production) AFTER any
+# override, so the check sees the final value — not base's default. Module-level (not a
 # Django system check) so they fire for uvicorn AND management commands.
 def require_meteofrance_credentials(*, enabled, application_id, reflectivity=False, forecast=False):
     if enabled and not application_id:
