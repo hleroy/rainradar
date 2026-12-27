@@ -45,6 +45,8 @@ POLL_INTERVAL = 120
 # Météo-France radar provider — enable in dev
 # ------------------------------------------------------------------------------
 METEOFRANCE_ENABLED = True
+# ...and the default source, as in production.
+RADAR_PROVIDER = "meteofrance"
 # ...including the REFLECTIVITE wash, so dev exercises the two-product composite.
 METEOFRANCE_REFLECTIVITY_ENABLED = True
 

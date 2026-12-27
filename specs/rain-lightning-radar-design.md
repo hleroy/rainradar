@@ -57,7 +57,7 @@ accordingly.
 | Cache / pub-sub       | Redis 7, persistence off (RDB + AOF disabled)                          |
 | Redis client          | redis-py (`redis.asyncio`)                                             |
 | Tile storage          | Flat PNG files on the durable volume                                   |
-| Radar sources         | RainViewer (default) · Météo-France DPRadar (flag-gated)               |
+| Radar sources         | Météo-France DPRadar (default, flag-gated) · RainViewer                |
 | Forecast source       | Météo-France PIAF, GRIB2 decoded by hand (flag-gated)                  |
 | Lightning source      | Blitzortung.org WebSocket                                              |
 | Grid rendering        | numpy + pyproj + Pillow + h5py (no GDAL)                               |
@@ -230,13 +230,17 @@ Two properties of this boundary matter more than the interface itself:
 Both providers can be live concurrently server-side. `enabled_providers()` is the source
 of truth for which are usable right now, `RADAR_PROVIDER` names the *default* one used
 when a request carries no `?provider=`, and an unknown or disabled name is rejected with
-HTTP 400 rather than silently falling back.
+HTTP 400 rather than silently falling back. The default must itself be enabled (checked
+at startup), so `base.py`, where Météo-France is dark, names RainViewer; `local.py` and
+`production.py` enable Météo-France and make it the default. A browser's stored choice
+wins over the default. The archiver's two poll jobs each name their provider and never
+rely on the default, so both archives fill whichever one it is.
 
 ### 5.2 The two implementations
 
 |                 | RainViewer                                   | Météo-France `DPRadar`                                                       |
 | :-------------- | :------------------------------------------- | :--------------------------------------------------------------------------- |
-| Role            | Default source, always enabled               | Opt-in, `METEOFRANCE_ENABLED`                                                |
+| Role            | Always enabled; default without Météo-France | `METEOFRANCE_ENABLED`; the default source in dev and production              |
 | Upstream output | Display-ready XYZ **PNG tiles**              | Scientific grids: **ODIM HDF5** (rain), **BUFR** (reflectivity)              |
 | Units           | Pre-coloured image                           | Physical — *lame d'eau* 1/100 mm, reflectivity dBZ                           |
 | Geometry        | Web-Mercator tile pyramid                    | Cartesian mosaic (500 m / 1000 m), needs reprojection                        |
@@ -1486,7 +1490,7 @@ too — there is no separate local Postgres image.
 | Source code    | Bind-mounted for live edit                    | Baked into the image                                  |
 | Static + tiles | Served by Django                              | Served by Nginx (tiles `immutable`, shell `no-store`) |
 | TLS / routing  | None (`localhost:8000`)                       | Traefik + Let's Encrypt                               |
-| Météo-France   | Enabled, so dev exercises the render pipeline | Off by default; opt-in per deployment                 |
+| Météo-France   | Enabled, the default source                   | Enabled, the default source                           |
 | Push alerts    | Opt-in                                        | Off by default; opt-in per deployment                 |
 | Forecast       | Off (~12 GB/day of downloads); opt-in         | Off; opt-in per deployment                            |
 | Redis          | Container, ephemeral                          | Container, ephemeral (no persistence)                 |

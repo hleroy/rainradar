@@ -213,6 +213,9 @@ REDIS_SSL = False
 
 # RADAR — live view
 # ------------------------------------------------------------------------------
+# The DEFAULT provider (no ?provider= ⇒ that one). It must be an enabled one, so it is
+# RainViewer here, where Météo-France is dark; local.py and production.py enable
+# Météo-France and make it the default.
 RADAR_PROVIDER = "rainviewer"
 RAINVIEWER_API_URL = "https://api.rainviewer.com/public/weather-maps.json"
 RAINVIEWER_TILE_HOST = "https://tilecache.rainviewer.com"
@@ -241,7 +244,6 @@ FRAMES_LIVE_CACHE_TTL = 15
 # here (the dark default, leaving RainViewer the only source), True in local.py so
 # dev exercises it and True in production.py. Its only env input is the secret
 # application ID.
-# RADAR_PROVIDER stays the DEFAULT provider (no ?provider= ⇒ that one).
 METEOFRANCE_ENABLED = False
 # The portal "application ID" = base64(consumer_key:consumer_secret), used as
 # Basic auth on the token endpoint. Secret — never log it or the token. It comes from

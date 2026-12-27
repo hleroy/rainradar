@@ -119,6 +119,10 @@ LOGGING = {
 # this module. The paired secret (METEOFRANCE_APPLICATION_ID) comes from
 # .envs/.production/.django on the host — see the fail-fast guard below.
 METEOFRANCE_ENABLED = True
+# ...and the source served to anyone who has not picked one. RainViewer stays enabled,
+# archived and selectable. Turning METEOFRANCE_ENABLED off means dropping this too, or
+# the app refuses to start.
+RADAR_PROVIDER = "meteofrance"
 # ...including the REFLECTIVITE wash composited under the rain. Costs a second
 # grid fetch per frame and extra tile bytes; degrades to rain-only on failure.
 METEOFRANCE_REFLECTIVITY_ENABLED = True
