@@ -1175,8 +1175,8 @@ absent or failed registration leaves the app fully functional.
 itself, in two places: a permanent entry in the About dialog, and a one-line bar above the
 transport bar. Chromium's `beforeinstallprompt` is captured at module load (it may fire
 before `main()` has finished awaiting i18n and radar data) and replayed from our buttons.
-iPhone and iPad have no such API and get a sheet of manual steps; Safari on macOS gets the
-steps from the About entry only. Everywhere else, in-app browsers included, and when the
+iPhone, iPad and Firefox for Android have no such API and get a sheet of manual steps; Safari on macOS gets the
+steps from the About entry only. Everywhere else, desktop Firefox and in-app browsers included, and when the
 app is already installed, nothing shows.
 
 The bar is deliberately hard to trigger: from the second local day of use, 20 s into the

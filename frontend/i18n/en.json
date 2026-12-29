@@ -118,6 +118,9 @@
   "install.ios.1": "Tap “Share” in your browser (it may be in the ••• menu)",
   "install.ios.2": "Choose “Add to Home Screen”",
   "install.ios.3": "Tap “Add”",
+  "install.firefox.1": "Open the Firefox ⋮ menu, then “More”",
+  "install.firefox.2": "Choose “Add app to Home screen”",
+  "install.firefox.3": "Confirm",
   "install.mac.1": "In the File menu, choose “Add to Dock” (macOS Sonoma or later)",
   "install.mac.2": "Click “Add”",
   "install.alerts_note": "Using storm alerts? Turn them on again in the installed app."
