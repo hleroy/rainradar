@@ -84,6 +84,9 @@ def test_admin_email_handler_does_not_warn():
     )
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
+        # Connections that earlier tests left open warn whenever the garbage collector
+        # runs, which may be right here. They say nothing about the mailer.
+        warnings.simplefilter("ignore", ResourceWarning)
         AdminEmailHandler().emit(rec)
     assert [str(w.message) for w in caught] == []
     assert len(mail.outbox) == 1  # locmem stands in for the dummy backend under test
