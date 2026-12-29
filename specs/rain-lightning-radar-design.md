@@ -1171,6 +1171,22 @@ The worker is served at root scope (`/sw.js` with `Service-Worker-Allowed: /`) v
 Django route and a production Nginx location. **The PWA is progressive enhancement**: an
 absent or failed registration leaves the app fully functional.
 
+**Install hint** (`install.js`). Browsers bury installation in a menu, so the app offers it
+itself, in two places: a permanent entry in the About dialog, and a one-line bar above the
+transport bar. Chromium's `beforeinstallprompt` is captured at module load (it may fire
+before `main()` has finished awaiting i18n and radar data) and replayed from our buttons.
+iPhone and iPad have no such API and get a sheet of manual steps; Safari on macOS gets the
+steps from the About entry only. Everywhere else, in-app browsers included, and when the
+app is already installed, nothing shows.
+
+The bar is deliberately hard to trigger: from the second local day of use, 20 s into the
+visit, never while a dialog, alert placement, the settings panel or a video export is
+active. Any answer retires it for good; ignored, it returns once, at least a week later.
+That state is a single `localStorage` key, never sent to the server, and without working
+storage the bar never appears. An installed iOS app has its own storage, separate from
+Safari's, so the bar can still appear in a Safari tab and alerts must be enabled again in
+the app (the steps say so).
+
 `/robots.txt`, `/sitemap.xml` and the Open Graph card are deliberately **not** in the
 shell list: only crawlers and link scrapers fetch them, out of band, so precaching them
 would cost every install bytes no user ever reads.

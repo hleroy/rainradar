@@ -9,6 +9,8 @@
 // most-expendable failure domain). Background delivery (locked phone / closed tab)
 // is handled by Web Push and is out of scope here.
 
+import { isIOS } from "./install.js";
+
 const TIER_OUTER_KM = 30; // "storm approaching"
 const TIER_INNER_KM = 10; // "storm overhead"
 const REARM_S = 1800; // a tier re-arms after this many strike-free seconds
@@ -268,7 +270,7 @@ export function initAlerts(map, { t, showToast, geo, config, currentLocale }) {
   }
 
   function isIOSWithoutPush() {
-    return !("PushManager" in window) && /iP(hone|ad|od)/.test(navigator.userAgent || "");
+    return !("PushManager" in window) && isIOS();
   }
 
   function urlB64ToUint8Array(base64) {

@@ -13,7 +13,7 @@
 //     on `controllerchange` (main.js), never on first install, and deferred while a
 //     video export is mid-render.
 
-const CACHE_VERSION = "v29"; // bump on every release that changes shell assets
+const CACHE_VERSION = "v30"; // bump on every release that changes shell assets
 const CACHE_NAME = `rainradar-shell-${CACHE_VERSION}`;
 
 // Explicit (no build manifest exists — vanilla ES modules, no hashing). Every entry
@@ -37,6 +37,7 @@ const STATIC_SHELL = [
   "/static/js/datesheet.js",
   "/static/js/localtime.js",
   "/static/js/settings.js",
+  "/static/js/install.js",
   "/static/js/onefingerzoom.js",
   "/static/vendor/leaflet.js",
   "/static/vendor/leaflet.css",

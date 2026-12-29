@@ -106,5 +106,19 @@
   "forecast.tag": "Forecast",
   "forecast.updated": "updated {time}",
   "settings.forecast": "Show the forecast",
-  "settings.forecast_note": "Météo-France only"
+  "settings.forecast_note": "Météo-France only",
+  "install.bar": "Install the app?",
+  "install.go": "Install",
+  "install.dismiss": "No thanks",
+  "install.entry": "Install the app",
+  "install.about.home": "On your home screen, like a real app. Free, no account, no app store.",
+  "install.about.window": "In its own window, like a real app. Free, no account, no app store.",
+  "install.title": "Install Rain Radar",
+  "install.pitch": "Free, no account, no app store.",
+  "install.ios.1": "Tap “Share” in your browser (it may be in the ••• menu)",
+  "install.ios.2": "Choose “Add to Home Screen”",
+  "install.ios.3": "Tap “Add”",
+  "install.mac.1": "In the File menu, choose “Add to Dock” (macOS Sonoma or later)",
+  "install.mac.2": "Click “Add”",
+  "install.alerts_note": "Using storm alerts? Turn them on again in the installed app."
 }

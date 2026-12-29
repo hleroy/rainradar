@@ -130,6 +130,28 @@
           <circle cx="9.2" cy="16" r="2.4" />
         </g>
       </symbol>
+      <symbol id="i-install" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 4v10.5M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+        </g>
+      </symbol>
+      <symbol id="i-share" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 15V3.5M8 7l4-3.8L16 7" />
+          <path d="M8 10.5H6v10h12v-10h-2" />
+        </g>
+      </symbol>
+      <symbol id="i-add" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="4" width="16" height="16" rx="4" />
+          <path d="M12 8.5v7M8.5 12h7" />
+        </g>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m5.5 12.5 4.5 4.5 8.5-10" />
+        </g>
+      </symbol>
       <symbol id="i-clap" viewBox="0 0 24 24">
         <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
@@ -297,6 +319,16 @@
       </div>
     </div>
 
+    <!-- Install hint: one compact line for returning visitors, shown at most twice and
+         never over a dialog (install.js). Not a dialog itself, and never focused. -->
+    <div id="install-bar" hidden role="group" data-i18n-title="install.entry" aria-label="Install the app">
+      <p data-i18n="install.bar">Install the app?</p>
+      <button id="install-go" type="button" data-i18n="install.go">Install</button>
+      <button id="install-dismiss" type="button" data-i18n-title="install.dismiss" aria-label="No thanks">
+        ×
+      </button>
+    </div>
+
     <div id="toast" data-show="false" role="status" aria-live="polite"></div>
 
     <!-- Storm-alert placement mode: a fixed reticle the user pans the map
@@ -332,6 +364,14 @@
           </div>
         </header>
         <div id="about-body"><!-- prose + credit built by about.js --></div>
+        <!-- Standing way to install, shown only where installing is possible. -->
+        <button id="about-install" type="button" hidden>
+          <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-install" /></svg></span>
+          <span class="about-explainer-text">
+            <strong data-i18n="install.entry">Install the app</strong>
+            <small id="about-install-sub"></small>
+          </span>
+        </button>
         <!-- The door to /apropos. It shows the destination instead of describing it:
              a miniature of the same four layers, from the same frame, which spread
              apart on hover — the page's whole idea performed in the gesture that
@@ -489,6 +529,55 @@
         </p>
         <p id="alert-ios-hint" class="alert-fineprint" hidden data-i18n="alert.sheet.ios_install">
           On iPhone/iPad, install the app to get alerts when it's closed.
+        </p>
+      </div>
+    </div>
+
+    <!-- Manual install steps, for browsers with no install API (Safari). One list is
+         shown, picked by install.js. -->
+    <div id="install-overlay" class="about-overlay" hidden>
+      <div
+        id="install-dialog"
+        class="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="install-title"
+        tabindex="-1"
+      >
+        <button id="install-close" class="modal-close-btn" type="button" data-i18n-title="about.close" aria-label="Close">
+          ×
+        </button>
+        <header class="about-head">
+          <img class="about-mark" src="/static/favicon.svg" alt="" width="44" height="44" />
+          <h2 id="install-title" data-i18n="install.title">Install Rain Radar</h2>
+        </header>
+        <p data-i18n="install.pitch">Free, no account, no app store.</p>
+        <ol id="install-steps-ios" class="install-steps" hidden>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-share" /></svg></span>
+            <span data-i18n="install.ios.1">Tap “Share” in your browser (it may be in the ••• menu)</span>
+          </li>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-add" /></svg></span>
+            <span data-i18n="install.ios.2">Choose “Add to Home Screen”</span>
+          </li>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span>
+            <span data-i18n="install.ios.3">Tap “Add”</span>
+          </li>
+        </ol>
+        <ol id="install-steps-mac" class="install-steps" hidden>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-add" /></svg></span>
+            <span data-i18n="install.mac.1">In the File menu, choose “Add to Dock” (macOS Sonoma or later)</span>
+          </li>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span>
+            <span data-i18n="install.mac.2">Click “Add”</span>
+          </li>
+        </ol>
+        <p class="alert-fineprint" data-i18n="install.alerts_note">
+          Using storm alerts? Turn them on again in the installed app.
         </p>
       </div>
     </div>
