@@ -1379,3 +1379,14 @@ def test_sw_shell_includes_install_js():
     sw = _read("sw.js")
     assert '"/static/js/install.js"' in sw
     assert 'CACHE_VERSION = "v29"' not in sw  # shell changed (new module, html, css, i18n)
+
+
+def test_install_steps_cover_every_manual_browser():
+    """install.js toggles the lists by id; a missing one would break the whole sheet."""
+    html = _read("index.html")
+    js = _read("js", "install.js")
+    for name in ("ios", "firefox", "mac"):
+        assert re.search(rf'id="install-steps-{name}"[^>]*\bhidden\b', html)
+        assert f'"{name}"' in js
+    assert 'id="install-alerts-note"' in html
+    assert 'CACHE_VERSION = "v30"' not in _read("sw.js")  # shell changed (install.js, html, i18n)

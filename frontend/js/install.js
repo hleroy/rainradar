@@ -6,7 +6,9 @@
 //     install dialog, which our buttons open.
 //   - iPhone/iPad: no API, so the buttons open a sheet with the manual steps.
 //   - Safari on macOS: steps too, but from the About entry only, never the bar.
-//   - Anything else (Firefox, in-app browsers), or already installed: nothing shows.
+//   - Firefox for Android: installs from its own menu only, so steps again.
+//   - Anything else (desktop Firefox, in-app browsers), or already installed: nothing
+//     shows.
 //
 // The bar must stay unobtrusive: never on the first day of use, never over a dialog or
 // a video export, never focused, and never again once answered. If merely ignored it
@@ -57,6 +59,7 @@ function isInstalled() {
 function manualSteps() {
   const ua = navigator.userAgent || "";
   if (isIOS()) return /(Version|CriOS|EdgiOS)\/.*Safari\//.test(ua) ? "ios" : null;
+  if (/Android.*Firefox\//.test(ua)) return "firefox";
   // "Add to Dock" arrived with Safari 17.
   const safari = /Macintosh.*Version\/(\d+)[\d.]* Safari\//.exec(ua);
   return safari && Number(safari[1]) >= 17 ? "mac" : null;
@@ -121,7 +124,7 @@ export function initInstall({ t, about }) {
   function sync() {
     entry.hidden = !(promptEvent || steps);
     const show =
-      eligible && delayElapsed && !!(promptEvent || steps === "ios") && !isBlocked();
+      eligible && delayElapsed && !!(promptEvent || (steps && steps !== "mac")) && !isBlocked();
     if (show && !counted) {
       counted = true;
       state.shown = (state.shown || 0) + 1;
@@ -160,8 +163,11 @@ export function initInstall({ t, about }) {
   // -- manual steps sheet -----------------------------------------------------
 
   function openSteps() {
-    document.getElementById("install-steps-ios").hidden = steps !== "ios";
-    document.getElementById("install-steps-mac").hidden = steps !== "mac";
+    for (const name of ["ios", "firefox", "mac"]) {
+      document.getElementById(`install-steps-${name}`).hidden = steps !== name;
+    }
+    // Firefox runs the installed app on its own storage, so alerts carry over there.
+    document.getElementById("install-alerts-note").hidden = steps === "firefox";
     overlay.hidden = false;
     dialog.focus();
   }

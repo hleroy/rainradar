@@ -118,6 +118,9 @@
   "install.ios.1": "Touchez « Partager » dans votre navigateur (parfois dans le menu •••)",
   "install.ios.2": "Choisissez « Sur l'écran d'accueil »",
   "install.ios.3": "Touchez « Ajouter »",
+  "install.firefox.1": "Ouvrez le menu ⋮ de Firefox, puis « Plus »",
+  "install.firefox.2": "Choisissez « Ajouter l'application à l'écran d'accueil »",
+  "install.firefox.3": "Confirmez",
   "install.mac.1": "Dans le menu Fichier, choisissez « Ajouter au Dock » (macOS Sonoma ou plus récent)",
   "install.mac.2": "Cliquez sur « Ajouter »",
   "install.alerts_note": "Vous utilisez les alertes orage ? Réactivez-les ensuite dans l'application installée."

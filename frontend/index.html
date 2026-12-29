@@ -147,6 +147,13 @@
           <path d="M12 8.5v7M8.5 12h7" />
         </g>
       </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <g fill="currentColor">
+          <circle cx="12" cy="5.5" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="12" cy="18.5" r="1.8" />
+        </g>
+      </symbol>
       <symbol id="i-check" viewBox="0 0 24 24">
         <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="m5.5 12.5 4.5 4.5 8.5-10" />
@@ -533,7 +540,7 @@
       </div>
     </div>
 
-    <!-- Manual install steps, for browsers with no install API (Safari). One list is
+    <!-- Manual install steps, for browsers with no install API (Safari, Firefox). One list is
          shown, picked by install.js. -->
     <div id="install-overlay" class="about-overlay" hidden>
       <div
@@ -566,6 +573,20 @@
             <span data-i18n="install.ios.3">Tap “Add”</span>
           </li>
         </ol>
+        <ol id="install-steps-firefox" class="install-steps" hidden>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-more" /></svg></span>
+            <span data-i18n="install.firefox.1">Open the Firefox ⋮ menu, then “More”</span>
+          </li>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-add" /></svg></span>
+            <span data-i18n="install.firefox.2">Choose “Add app to Home screen”</span>
+          </li>
+          <li>
+            <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg></span>
+            <span data-i18n="install.firefox.3">Confirm</span>
+          </li>
+        </ol>
         <ol id="install-steps-mac" class="install-steps" hidden>
           <li>
             <span class="install-tile"><svg class="icon" aria-hidden="true"><use href="#i-add" /></svg></span>
@@ -576,7 +597,7 @@
             <span data-i18n="install.mac.2">Click “Add”</span>
           </li>
         </ol>
-        <p class="alert-fineprint" data-i18n="install.alerts_note">
+        <p id="install-alerts-note" class="alert-fineprint" data-i18n="install.alerts_note">
           Using storm alerts? Turn them on again in the installed app.
         </p>
       </div>
