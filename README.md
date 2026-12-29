@@ -43,7 +43,7 @@ application sur votre téléphone.
 - 🎬 **Export vidéo** — générez un court clip MP4 de la situation et partagez-le (WhatsApp, Signal…).
 - 🔔 **Alertes orage** — soyez notifié quand la foudre frappe à moins de 30 ou 10 km d'un point de votre choix, **même application fermée** (notifications push, sur les navigateurs et appareils compatibles — sur iPhone/iPad, installez d'abord l'app). À titre informatif, ce n'est pas une alerte de sécurité.
 - 👆 **Zoom à une main** — double-tapez puis, sans relever le doigt, glissez vers le bas pour zoomer, vers le haut pour dézoomer (comme sur Google Maps).
-- 📲 **Installable (PWA)** — ajoutez-la à votre écran d'accueil ; elle se lance comme une app et démarre même hors-ligne.
+- 📲 **Installable (PWA)** — ajoutez-la à votre écran d'accueil ; elle se lance comme une app et démarre même hors-ligne. L'application le propose elle-même, discrètement, à partir du deuxième jour d'utilisation.
 - 🔒 **Sans pub, sans pistage** — aucune publicité, aucun tracker, aucun compte.
 - 🌍 **Bilingue** — interface en français et en anglais.
 

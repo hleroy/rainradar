@@ -106,5 +106,19 @@
   "forecast.tag": "Prévision",
   "forecast.updated": "mise à jour {time}",
   "settings.forecast": "Afficher la prévision",
-  "settings.forecast_note": "Uniquement avec Météo-France"
+  "settings.forecast_note": "Uniquement avec Météo-France",
+  "install.bar": "Installer l'application ?",
+  "install.go": "Installer",
+  "install.dismiss": "Non merci",
+  "install.entry": "Installer l'application",
+  "install.about.home": "Sur votre écran d'accueil, comme une vraie app. Gratuite, sans compte ni store.",
+  "install.about.window": "Dans sa propre fenêtre, comme une vraie app. Gratuite, sans compte ni store.",
+  "install.title": "Installer Rain Radar",
+  "install.pitch": "Gratuite, sans compte ni téléchargement depuis un store.",
+  "install.ios.1": "Touchez « Partager » dans votre navigateur (parfois dans le menu •••)",
+  "install.ios.2": "Choisissez « Sur l'écran d'accueil »",
+  "install.ios.3": "Touchez « Ajouter »",
+  "install.mac.1": "Dans le menu Fichier, choisissez « Ajouter au Dock » (macOS Sonoma ou plus récent)",
+  "install.mac.2": "Cliquez sur « Ajouter »",
+  "install.alerts_note": "Vous utilisez les alertes orage ? Réactivez-les ensuite dans l'application installée."
 }

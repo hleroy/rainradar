@@ -1325,3 +1325,57 @@ def test_forecast_frames_are_never_exported_nor_given_lightning():
 def test_sw_cache_version_bumped_for_forecast_ui():
     # Shell changed: radar.js, lightning.js, settings.js, main.js, css, html, i18n.
     assert 'CACHE_VERSION = "v27"' not in _read("sw.js")
+
+
+# -- install hint -------------------------------------------------------------
+
+
+def test_install_markup_ships_hidden():
+    """Nothing shows until install.js knows the app can be installed."""
+    html = _read("index.html")
+    for element in ("install-bar", "about-install", "install-overlay"):
+        assert re.search(rf'id="{element}"[^>]*\bhidden\b', html), f"{element} must ship hidden"
+    # display:flex beats the hidden attribute unless the CSS says otherwise.
+    css = _read("css", "app.css")
+    assert "#install-bar[hidden]" in css
+    assert "#about-install[hidden]" in css
+
+
+def test_install_i18n_parity_and_markup_keys_exist():
+    en = json.loads(_read("i18n", "en.json"))
+    fr = json.loads(_read("i18n", "fr.json"))
+    en_keys = {k for k in en if k.startswith("install.")}
+    assert en_keys == {k for k in fr if k.startswith("install.")}
+    used = set(re.findall(r'data-i18n(?:-title)?="(install\.[^"]+)"', _read("index.html")))
+    assert used
+    # The About subtitle's key is picked in JS, per platform.
+    assert used | {"install.about.home", "install.about.window"} == en_keys
+
+
+def test_install_js_captures_the_prompt_at_import_time():
+    """The event may fire while main() still awaits; a listener in init would miss it."""
+    js = _read("js", "install.js")
+    assert js.index('addEventListener("beforeinstallprompt"') < js.index("function initInstall(")
+    main = _read("js", "main.js")
+    assert 'from "./install.js"' in main
+    assert "initInstall({ t, about })" in main
+
+
+def test_install_js_stays_in_the_browser():
+    js = _read("js", "install.js")
+    assert "fetch(" not in js
+    assert "sendBeacon" not in js
+
+
+def test_ios_detection_is_shared_with_alerts():
+    """iPadOS claims to be a Mac, so a bare iPad regex misses it."""
+    assert "maxTouchPoints" in _read("js", "install.js")
+    alerts = _read("js", "alerts.js")
+    assert 'import { isIOS } from "./install.js"' in alerts
+    assert "iP(hone" not in alerts
+
+
+def test_sw_shell_includes_install_js():
+    sw = _read("sw.js")
+    assert '"/static/js/install.js"' in sw
+    assert 'CACHE_VERSION = "v29"' not in sw  # shell changed (new module, html, css, i18n)

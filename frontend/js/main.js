@@ -8,6 +8,7 @@ import { initAbout } from "./about.js";
 import { initClip } from "./clip.js";
 import { initAlerts } from "./alerts.js";
 import { initDateSheet } from "./datesheet.js";
+import { initInstall } from "./install.js";
 import { initSettings } from "./settings.js";
 import { initOneFingerZoom } from "./onefingerzoom.js";
 
@@ -85,6 +86,10 @@ async function main() {
 
   // About dialog: opened from the app title, independent of radar/lightning.
   const about = initAbout({ t, formatDate, formatTime, currentLocale });
+
+  // Install hint: a one-line bar for returning visitors + a standing About entry.
+  // Shows nothing where the app can't be installed or already is.
+  initInstall({ t, about });
 
   // Client-side video export: composites the current view + radar (+ lightning)
   // into a short H.264 MP4, then shares/downloads it. Purely additive — a failed
