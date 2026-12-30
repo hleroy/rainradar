@@ -95,8 +95,8 @@ def test_clip_js_is_wired_into_main():
     main = _read("js", "main.js")
     assert 'from "./clip.js"' in main
     assert "initClip(" in main
-    # The OSM base layer must be CORS-clean for the capture to read its pixels.
-    assert "crossOrigin" in main
+    # The OSM fallback layer must be CORS-clean for the capture to read its pixels.
+    assert "crossOrigin" in _read("js", "basemap.js")
 
 
 def test_clip_js_exists_and_vendors_mediabunny():
@@ -1390,3 +1390,79 @@ def test_install_steps_cover_every_manual_browser():
         assert f'"{name}"' in js
     assert 'id="install-alerts-note"' in html
     assert 'CACHE_VERSION = "v30"' not in _read("sw.js")  # shell changed (install.js, html, i18n)
+
+
+# -- base map ------------------------------------------------------------------
+
+
+def _shell_csp() -> str:
+    conf = FRONTEND.parent.joinpath("compose", "production", "nginx", "default.conf")
+    shell = conf.read_text(encoding="utf-8").split("location = / {")[1]
+    return re.search(r'Content-Security-Policy "([^"]+)"', shell).group(1)
+
+
+def test_basemap_sandwiches_the_rain():
+    """Names and coastline go over the rain (250) but under the lightning (400)."""
+    js = _read("js", "basemap.js")
+    assert 'map.createPane("over")' in js
+    z = int(re.search(r"overPane\.style\.zIndex = (\d+)", js).group(1))
+    assert 250 < z < 400
+    assert 'overPane.style.pointerEvents = "none"' in js
+    assert 'layer(underStyle(), "tilePane")' in js
+    assert "initBasemap(map)" in _read("js", "main.js")
+
+
+def test_basemap_falls_back_to_openstreetmap():
+    """OpenFreeMap promises no availability, so every way it can fail needs an exit."""
+    js = _read("js", "basemap.js")
+    assert "tile.openstreetmap.org" in js
+    assert "if (!hasWebGL2()) throw" in js
+    assert "start().catch((e) => useRaster(e.message))" in js  # no WebGL, script failure
+    assert "failures >= limit" in js  # tile errors
+    assert "START_TIMEOUT_MS)" in js  # an answer that never comes
+
+
+def test_basemap_resyncs_the_plugin_after_every_move():
+    """Leaflet can leave a zoomstart unpaired, which would freeze the plugin for good."""
+    js = _read("js", "basemap.js")
+    assert 'map.on("moveend", resync)' in js
+    assert "layer._zooming = false" in js
+
+
+def test_basemap_labels_are_cities_and_towns_only():
+    style = _read("js", "basemap-style.js")
+    assert re.findall(r'place\("(\w+)"', style) == ["town", "city"]
+    # The French cities are the last layer, hence the first to get label space.
+    assert style.rindex('id: "french-city"') > style.rindex('place("city"')
+
+
+def test_basemap_credits_every_source():
+    js = _read("js", "basemap.js")
+    for source in ("OpenFreeMap", "OpenMapTiles", "OpenStreetMap"):
+        assert source in js
+    assert "shown.attribution" in _read("js", "clip.js")  # burned into the video too
+
+
+def test_csp_allows_exactly_the_base_map_hosts():
+    hosts = set(re.findall(r"https://[^\s;]+", _shell_csp()))
+    assert hosts == {"https://tiles.openfreemap.org", "https://*.tile.openstreetmap.org"}
+    used = re.findall(r"https://tiles\.[\w.]+", _read("js", "basemap-style.js"))
+    assert set(used) == {"https://tiles.openfreemap.org"}
+
+
+def test_maplibre_is_vendored_with_its_licenses_and_precached():
+    vendor = FRONTEND.joinpath("vendor", "maplibre")
+    sw = _read("sw.js")
+    for name in ("maplibre-gl.js", "leaflet-maplibre-gl.js"):
+        assert vendor.joinpath(name).exists()
+        assert f'"/static/vendor/maplibre/{name}"' in sw
+    assert len(list(vendor.glob("LICENSE*"))) == 2
+    for name in ("basemap.js", "basemap-style.js"):
+        assert f'"/static/js/{name}"' in sw
+    version = re.search(r'CACHE_VERSION = "v(\d+)"', sw)
+    assert int(version.group(1)) >= 32
+
+
+def test_service_worker_registers_even_after_the_load_event():
+    """Nothing holds `load` back until main() has finished awaiting the API."""
+    assert 'document.readyState === "complete"' in _read("js", "main.js")

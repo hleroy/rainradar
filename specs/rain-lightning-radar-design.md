@@ -34,9 +34,9 @@ The single hardest architectural rule follows from the data licences and from no
 wanting third parties to see our visitors: **the browser never contacts an upstream
 data provider.** Every radar tile is archived or proxied by the backend and served from
 our own paths; the Météo-France API is backend-only; lightning reaches the browser only
-through our SSE and history endpoints. The one exception is the OpenStreetMap base map,
-which the browser fetches directly — that is OSM's intended use and is credited
-accordingly.
+through our SSE and history endpoints. The one exception is the base map, which the
+browser fetches directly from OpenFreeMap, or from OpenStreetMap as a fallback (§13.11) —
+both are public tile services meant for that use, and are credited accordingly.
 
 ---
 
@@ -45,7 +45,8 @@ accordingly.
 | Layer                 | Choice                                                                 |
 | :-------------------- | :--------------------------------------------------------------------- |
 | Frontend              | Vanilla ES2020 modules + vendored Leaflet — no build step, no bundler  |
-| Base map              | OpenStreetMap tiles (the only cross-origin request the browser makes)  |
+| Base map              | OpenFreeMap vector tiles via vendored MapLibre; OSM raster as fallback |
+|                       | (the only cross-origin requests the browser makes)                     |
 | Radar transport       | REST frame index + static PNG tile GETs, all same-origin               |
 | Lightning transport   | SSE (live) + REST (history), both same-origin                          |
 | Reverse proxy         | Traefik (pre-existing on the host; not declared in this repo)          |
@@ -1020,7 +1021,7 @@ the contract and break the moment the user switches language client-side.
 
 ## 13. Frontend
 
-`frontend/` is vanilla ES2020 modules with vendored Leaflet and mediabunny, served as
+`frontend/` is vanilla ES2020 modules with vendored Leaflet, MapLibre and mediabunny, served as
 static files. `main.js` wires the map and hands each subsystem its dependencies
 explicitly, which keeps the additive modules genuinely removable.
 
@@ -1092,7 +1093,8 @@ a failed fetch like any other.
 ### 13.2 Mandatory attribution
 
 Non-negotiable, because the data licences require it: the active radar provider's credit
-(taken verbatim from the backend `attribution` field), "© OpenStreetMap contributors",
+(taken verbatim from the backend `attribution` field), "© OpenStreetMap contributors"
+(with OpenFreeMap and OpenMapTiles while the vector base map is showing),
 and the Blitzortung credit whenever the lightning layer is active — all in Leaflet's
 attribution control. While a forecast frame is on screen the PIAF credit joins them,
 followed by the run time ("mise à jour 14:15"): Etalab's Licence Ouverte requires both
@@ -1136,13 +1138,14 @@ context, satisfied in production by Traefik and in dev by `localhost`.
 
 ### 13.5 Video export
 
-`clip.js` composites the current map view — OSM base, radar overlay, and per-frame
-lightning — across a fixed window ending at the scrubber cursor into a short silent
+`clip.js` composites the current map view — base map, radar overlay, coast and city
+names, and per-frame lightning — across a fixed window ending at the scrubber cursor into a short silent
 looping H.264 MP4, entirely in the browser via WebCodecs.
 
 It is strictly additive and reuses **only already-loaded data**: same-origin `/tiles/…`,
-the loaded strike pool, and the existing OSM base read back from the HTTP cache (the base
-layer is `crossOrigin: "anonymous"` precisely so the canvas stays readable). **No new
+the loaded strike pool, and the base map: a copy of the two live MapLibre canvases, or the
+OSM fallback tiles read back from the HTTP cache (that layer is `crossOrigin: "anonymous"`
+precisely so the canvas stays readable). **No new
 upstream call, no server compute, no task.** It burns the mandatory attribution and a UTC
 timestamp into every frame, and never draws the geolocation marker. **Forecast frames
 are never exported**: `radar.getExportData()` drops them, and a cursor in the forecast
@@ -1155,7 +1158,7 @@ localised toast — never an uncaught exception, never a radar or lightning impa
 `sw.js` is hand-written, classic, and precaches an **explicit static shell** — HTML, JS,
 CSS, vendored libraries, i18n files, icons. It is GET-only and same-origin-only, and it
 **never** intercepts `/tiles/…`, `/forecast/…`, the `/api/…` JSON, the lightning SSE, or
-the cross-origin OSM base. It therefore adds no upstream request of any kind; the SSE stream
+the cross-origin base map. It therefore adds no upstream request of any kind; the SSE stream
 in particular must stay unbuffered and uncached.
 
 Navigations are network-first with the cached shell as fallback; `/static/` assets are
@@ -1280,9 +1283,9 @@ unconditionally, while the instant hand-off — `settle(false)` — goes through
 which fires `zoomend` only when the zoom actually changed. A gesture engaged by a purely
 horizontal slide (so `delta` is exactly 0) and then interrupted by a second finger
 therefore leaves a `zoomstart` unpaired. Leaflet's own `TouchZoom` has the identical
-hole, and nothing in `frontend/js/` listens to `zoomstart` today, so this is faithful
-mirroring rather than a defect — but it is the same shape as the plugin trap above, and
-a future `zoomstart`-gated optimisation would hang on it.
+hole, so this is faithful mirroring rather than a defect. But the MapLibre plugin *does* gate its
+updates on `zoomstart`/`zoomend`, and would stop following the map for good: that is why
+`basemap.js` resynchronises it on every `moveend`, which always fires.
 
 **Upstream.** Core wants this too — [Leaflet #10303](https://github.com/Leaflet/Leaflet/issues/10303)
 requests the identical gesture and the identical direction mapping, but it is open,
@@ -1353,6 +1356,37 @@ forecast. The layer cache in `radar.js` is keyed by tile URL rather than timesta
 because the same time is first forecast and then measured, with different tiles, and
 one must never be served for the other.
 
+### 13.11 The base map
+
+Rain at the default 80 % opacity leaves a fifth of the contrast of whatever is under it,
+which made a map with its labels baked in unreadable exactly where it rained. Worse, the
+palette's faintest stops are close to OSM's beige land, so light rain over the sea looked
+like a coastline while the real one was hidden. So the map is split around the rain:
+
+| Pane              | Content                                        |
+| :---------------- | :--------------------------------------------- |
+| `tilePane` (200)  | land, sea, roads — pale, cool, no label        |
+| `radar` (250)     | the rain, its palette and opacity untouched    |
+| `over` (350)      | coastline, borders, city names, white-outlined |
+| overlay (400) up  | lightning, coverage outline, alert rings       |
+
+Both map panes are MapLibre maps inside Leaflet layers, fed by
+[OpenFreeMap](https://openfreemap.org) vector tiles (free, no key, no cookies) and styled by
+`basemap-style.js`. Leaflet stays in charge of every gesture.
+
+- **Names are cities and towns only.** France's main cities come from a short list in
+  `basemap-style.js` and always win the label space: OpenFreeMap leaves several (Nantes,
+  Brest, Dijon…) out of its low-zoom tiles and has no country field to rank by. Names from
+  the tiles follow the interface language. Department borders exist in the tiles only from
+  Leaflet zoom 10.
+- **There is always a way out.** OpenFreeMap promises no availability. Without WebGL 2, or
+  when the library, the tile index or the tiles fail or never arrive, `basemap.js` drops
+  both layers for OSM's raster tiles under the rain. Nothing else waits for the base map.
+- **MapLibre is loaded on demand**, as classic scripts (~280 KB compressed). It stays on
+  5.x: 6.x ships only as ES modules, which the Leaflet plugin's browser build can't use
+  without a bundler. When bumping either, drop the `sourceMappingURL` line and recheck
+  `resync()`, which relies on the plugin's private `_zooming` and `_update`.
+
 ---
 
 ## 14. Configuration and feature flags
@@ -1411,8 +1445,8 @@ management commands rather than letting a misconfigured deployment start looking
 - **Secrets are never logged** — not the Météo-France application ID, not access tokens,
   not VAPID keys.
 - **A strict CSP on the shell document**, viable because the app has no inline scripts or
-  styles: `self` for scripts/styles/connect, images additionally from the OSM tile hosts,
-  `blob:` workers for the WebCodecs muxer, `frame-ancestors 'none'`. It is the backstop
+  styles: `self` for scripts/styles, connections additionally to OpenFreeMap and images
+  from the OSM tile hosts, `blob:` workers for MapLibre and the WebCodecs muxer, `frame-ancestors 'none'`. It is the backstop
   for the one HTML-bearing data path (attribution strings).
 - **Rate limiting in Nginx**: a per-IP limit on `/api/`, a server-wide circuit breaker so
   a surge of *distinct* clients still sheds cleanly with fast 429s, and a per-IP

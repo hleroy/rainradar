@@ -1,13 +1,13 @@
-// Client-side video export. Composites the CURRENT map view — OSM base +
-// radar overlay (+ per-frame lightning) — across a fixed 2 h window ending at the
-// scrubber cursor into a short, silent, looping H.264 MP4, entirely in the browser
-// via WebCodecs (vendored mediabunny), then shares it (OS share sheet → WhatsApp/
-// Signal) or downloads it.
+// Client-side video export. Composites the CURRENT map view — base map + radar
+// overlay + coast and city names (+ per-frame lightning) — across a fixed 2 h window
+// ending at the scrubber cursor into a short, silent, looping H.264 MP4, entirely in
+// the browser via WebCodecs (vendored mediabunny), then shares it (OS share sheet →
+// WhatsApp/Signal) or downloads it.
 //
 // Non-negotiables this module honours: it contacts NO new origin (radar tiles are
-// same-origin `/tiles/…`, lightning comes from the already-loaded pool, OSM is the
-// base map already shown and reused from the HTTP cache); tile coverage is computed
-// from the live map + bbox, never hardcoded; the mandatory attribution + a UTC
+// same-origin `/tiles/…`, lightning comes from the already-loaded pool, the base
+// map is copied off the live map, or reused from the HTTP cache when it is OSM's
+// tiles); tile coverage is computed from the live map + bbox, never hardcoded; the mandatory attribution + a UTC
 // timestamp are burned into every frame; the user's geolocation marker is never
 // drawn; every failure ends in a localized toast — never an uncaught exception and
 // never a radar/lightning impact.
@@ -63,7 +63,7 @@ function utcStamp(ts) {
   );
 }
 
-export function initClip({ map, t, showToast, formatTime, formatDate, radar, lightning }) {
+export function initClip({ map, basemap, t, showToast, formatTime, formatDate, radar, lightning }) {
   const btn = document.getElementById("clip-btn");
   const progressEl = document.getElementById("clip-progress");
   let running = false;
@@ -89,8 +89,8 @@ export function initClip({ map, t, showToast, formatTime, formatDate, radar, lig
 
   // -- compositing helpers ----------------------------------------------------
 
-  // OSM base for the whole window (it doesn't change), at the composite viewport
-  // size. Tiles are already in the HTTP cache from the live map, so this reuses
+  // OSM fallback base (see basemap.js) for the whole window (it doesn't change), at
+  // the composite viewport size. Tiles are already in the HTTP cache from the live map, so this reuses
   // them and adds no new OSM request.
   async function drawBase(ctx, z, pb) {
     const n = 2 ** z;
@@ -159,22 +159,44 @@ export function initClip({ map, t, showToast, formatTime, formatDate, radar, lig
 
   // Bottom caption: UTC-derived timestamp (left) + mandatory credits (right) over a
   // legible strip. Burned in because the shared file has no Leaflet attribution
-  // control.
-  function drawCaption(ctx, w, h, ts, rightText) {
+  // control. On a narrow (phone) frame the credits get lines of their own, wrapped:
+  // the licences want them readable, not clipped or printed over the time.
+  function drawCaption(ctx, w, h, ts, credits) {
+    const font = (px) => `${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
     const fs = Math.max(11, Math.round(h * 0.028));
     const pad = Math.round(fs * 0.6);
-    const stripH = fs + pad * 2;
+    const time = `${formatTime(ts)} · ${formatDate(ts)}`;
     ctx.save();
+    ctx.font = font(fs);
+    const oneLine = credits.join(" · ");
+    const fits = ctx.measureText(time).width + ctx.measureText(oneLine).width + pad * 4 <= w;
+    const small = Math.max(10, Math.round(fs * 0.6));
+    const lines = [];
+    if (!fits) {
+      ctx.font = font(small);
+      for (const word of oneLine.split(" ")) {
+        const longer = lines.length ? `${lines.at(-1)} ${word}` : word;
+        if (lines.length && ctx.measureText(longer).width <= w - pad * 2) lines[lines.length - 1] = longer;
+        else lines.push(word);
+      }
+    }
+    const lineH = Math.round(small * 1.35);
+    const stripH = fs + pad * 2 + lines.length * lineH;
     ctx.fillStyle = "rgba(20, 20, 20, 0.55)";
     ctx.fillRect(0, h - stripH, w, stripH);
     ctx.fillStyle = "#fff";
-    ctx.font = `${fs}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    ctx.font = font(fs);
     ctx.textBaseline = "middle";
-    const cy = h - stripH / 2;
+    const cy = h - stripH + pad + fs / 2;
     ctx.textAlign = "left";
-    ctx.fillText(`${formatTime(ts)} · ${formatDate(ts)}`, pad, cy);
-    ctx.textAlign = "right";
-    ctx.fillText(rightText, w - pad, cy);
+    ctx.fillText(time, pad, cy);
+    if (fits) {
+      ctx.textAlign = "right";
+      ctx.fillText(oneLine, w - pad, cy);
+    } else {
+      ctx.font = font(small);
+      lines.forEach((line, i) => ctx.fillText(line, pad, h - pad / 2 - (lines.length - i - 0.5) * lineH));
+    }
     ctx.restore();
   }
 
@@ -226,6 +248,13 @@ export function initClip({ map, t, showToast, formatTime, formatDate, radar, lig
       const firstTs = clipFrames[0].timestamp;
       const lastTs = clipFrames[clipFrames.length - 1].timestamp;
 
+      // Everything that waits comes before the geometry, so that the base map, the
+      // radar and the strikes all describe the same view.
+      const lx = lightning.getExportLayer();
+      if (lx?.active) await lx.ensureRange(firstTs - SLICE_FALLBACK_S, lastTs);
+      await basemap.ready();
+      const shown = basemap.snapshot(); // { under, over }, or null on the OSM fallback
+
       // Geometry: composite at the live viewport size, scale into an even-sided
       // output ≤ CLIP_MAX_DIM.
       const size = map.getSize();
@@ -237,21 +266,18 @@ export function initClip({ map, t, showToast, formatTime, formatDate, radar, lig
       const outW = even(cw * fit);
       const outH = even(ch * fit);
 
-      // Lightning hooks; widen the pool to cover the clip range before rendering.
-      const lx = lightning.getExportLayer();
-      if (lx?.active) await lx.ensureRange(firstTs - SLICE_FALLBACK_S, lastTs);
-
-      // Right-side credits: OSM always, RainViewer always, Blitzortung only when
-      // the lightning layer is active. Stripped to plain text.
-      const credits = [t("clip.osm_credit"), stripHtml(ex.attribution)];
+      // Credits: base map and radar provider always, Blitzortung only when the
+      // lightning layer is active. Stripped to plain text.
+      const baseCredit = shown ? stripHtml(shown.attribution) : t("clip.osm_credit");
+      const credits = [baseCredit, stripHtml(ex.attribution)].filter(Boolean);
       if (lx?.active && lx.attribution) credits.push(stripHtml(lx.attribution));
-      const rightText = credits.filter(Boolean).join(" · ");
 
       // Base canvas (built once) + reusable composite + encoder canvases.
       const baseCanvas = document.createElement("canvas");
       baseCanvas.width = cw;
       baseCanvas.height = ch;
-      await drawBase(baseCanvas.getContext("2d"), z, pb);
+      if (shown) baseCanvas.getContext("2d").drawImage(shown.under, 0, 0);
+      else await drawBase(baseCanvas.getContext("2d"), z, pb);
 
       const composite = document.createElement("canvas");
       composite.width = cw;
@@ -287,10 +313,13 @@ export function initClip({ map, t, showToast, formatTime, formatDate, radar, lig
         await drawRadar(cctx, ts, ex, z, pb);
         cctx.restore();
 
+        // Coast, borders and city names, above the rain as on screen.
+        if (shown) cctx.drawImage(shown.over, 0, 0);
+
         // Per-frame lightning slice (prevTs, ts], only when the layer is active.
         if (lx?.active) lx.drawSlice(cctx, map, prevTs ?? ts - SLICE_FALLBACK_S, ts);
 
-        drawCaption(cctx, cw, ch, ts, rightText);
+        drawCaption(cctx, cw, ch, ts, credits);
 
         // Scale the finished frame into the encoder canvas and encode it.
         ectx.clearRect(0, 0, outW, outH);

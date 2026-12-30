@@ -57,7 +57,7 @@ temps réel maison.
 ## 🧰 Sous le capot
 
 - **Backend** — Django 6 (vues async) + PostgreSQL + Redis
-- **Frontend** — JavaScript vanilla + [Leaflet](https://leafletjs.com), sans build ni bundler
+- **Frontend** — JavaScript vanilla + [Leaflet](https://leafletjs.com) + [MapLibre](https://maplibre.org), sans build ni bundler
 - **Données** — [RainViewer](https://www.rainviewer.com) & [Météo-France](https://meteofrance.fr) (radar, source au choix ; prévision PIAF) & [Blitzortung.org](https://www.blitzortung.org) (foudre)
 
 <details>
@@ -84,7 +84,7 @@ just pytest
 
 ## 📜 Attribution & licence
 
-- **Radar** : [RainViewer](https://www.rainviewer.com) · [Météo-France](https://meteofrance.fr) (Licence Ouverte 2.0, quand cette source est active) · **Prévision** : [Météo-France](https://meteofrance.fr) PIAF (Licence Ouverte 2.0, avec l'heure de mise à jour) · **Fond de carte** : © [OpenStreetMap](https://www.openstreetmap.org/copyright) · **Foudre** : [Blitzortung.org](https://www.blitzortung.org) et contributeurs (usage **non commercial**)
+- **Radar** : [RainViewer](https://www.rainviewer.com) · [Météo-France](https://meteofrance.fr) (Licence Ouverte 2.0, quand cette source est active) · **Prévision** : [Météo-France](https://meteofrance.fr) PIAF (Licence Ouverte 2.0, avec l'heure de mise à jour) · **Fond de carte** : [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org) © [OpenStreetMap](https://www.openstreetmap.org/copyright) · **Foudre** : [Blitzortung.org](https://www.blitzortung.org) et contributeurs (usage **non commercial**)
 - Ces crédits sont obligatoires et restent affichés dans l'application.
 
 Projet sous licence **[GNU AGPL-3.0-or-later](LICENSE)**.
