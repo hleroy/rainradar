@@ -803,6 +803,9 @@ async def stats(request: HttpRequest) -> HttpResponse:
 
     Public, read-only, Redis-cached. Re-shapes counts already gathered for
     /metrics; never 5xxs (a Redis/DB hiccup yields partial data with nulls).
+
+    The app itself no longer calls it: the About dialog dropped its statistics in
+    v1.5.1. Kept on purpose for future use, so don't remove it as dead code.
     """
     if request.method != "GET":
         return JsonResponse({"error": "method_not_allowed"}, status=405)
