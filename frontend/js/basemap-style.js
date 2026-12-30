@@ -7,6 +7,7 @@
 const SOURCE = "openmaptiles";
 const TILEJSON = "https://tiles.openfreemap.org/planet";
 const SPRITE = "https://tiles.openfreemap.org/sprites/ofm_f384/ofm";
+const DEPARTMENTS = "/static/geo/departments.json"; // scripts/build_departments.py
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 
 // The land is a cool near-white on purpose: the rain palette's faintest stops are
@@ -79,11 +80,13 @@ const FRENCH_CITIES = [
 // Linear in the zoom, over the range the app uses.
 const byZoom = (atMin, atMax) => ["interpolate", ["linear"], ["zoom"], 4, atMin, 11, atMax];
 
-const tiles = (id, type, layer, rest) => ({
+// Without a `layer`, for a source of our own. MapLibre rejects undefined properties.
+const tiles = (id, type, layer, { filter, ...rest }) => ({
   id,
   type,
   source: SOURCE,
-  "source-layer": layer,
+  ...(layer ? { "source-layer": layer } : {}),
+  ...(filter ? { filter } : {}),
   ...rest,
 });
 
@@ -125,11 +128,11 @@ export function underStyle() {
 }
 
 // A dark line over a wider white one, so it stays readable on any rain colour.
-function outlined(id, layer, { filter, width, opacity, halo, minzoom = 0, dash }) {
+function outlined(id, layer, { filter, width, opacity, halo, minzoom = 0, maxzoom = 24, dash }) {
   const [thin, thick] = width;
   const layout = { "line-join": "round" };
   const line = (suffix, paint) =>
-    tiles(id + suffix, "line", layer, { filter, minzoom, layout, paint });
+    tiles(id + suffix, "line", layer, { filter, minzoom, maxzoom, layout, paint });
   return [
     line("-halo", {
       "line-color": HALO,
@@ -173,10 +176,20 @@ const cityLook = (font, size) => ({
   paint: { "text-color": LABEL, "text-halo-color": HALO, "text-halo-width": 1.8 },
 });
 
+// What goes over the rain, by overlay state (overlay.js).
+const isShown = (layer, overlay) =>
+  overlay === "cities" || (overlay === "borders" && layer.type !== "symbol");
+
+const withOverlay = (layers, overlay) =>
+  layers.map((layer) => ({
+    ...layer,
+    layout: { ...layer.layout, visibility: isShown(layer, overlay) ? "visible" : "none" },
+  }));
+
 // Layers whose text comes from the tiles, hence follows the interface language.
 const LOCALISED = ["town", "city"];
 
-export function overStyle(locale) {
+export function overStyle(locale, overlay) {
   const names = FRENCH_CITIES.map(([name]) => name);
   const place = (id, minzoom, font, size) => {
     const look = cityLook(font, size);
@@ -202,6 +215,8 @@ export function overStyle(locale) {
     glyphs: GLYPHS,
     sources: {
       [SOURCE]: { type: "vector", url: TILEJSON },
+      // MapLibre fetches this in a worker, which needs the full URL.
+      departments: { type: "geojson", data: new URL(DEPARTMENTS, location.href).href },
       cities: {
         type: "geojson",
         data: {
@@ -214,8 +229,11 @@ export function overStyle(locale) {
         },
       },
     },
-    layers: [
-      // Departments are only in the tiles from zoom 9 on.
+    layers: withOverlay([
+      // Departments are only in the tiles from zoom 9 on: our own file covers the rest.
+      ...outlined("department-far", null, {
+        width: [0.35, 0.9], opacity: 0.6, halo: 0.35, maxzoom: 9,
+      }).map((line) => ({ ...line, source: "departments" })),
       ...outlined("department", "boundary", {
         filter: border(6), width: [0.5, 0.9], opacity: 0.55, halo: 0.45, minzoom: 9, dash: [3, 2],
       }),
@@ -243,10 +261,16 @@ export function overStyle(locale) {
         },
         paint: main.paint,
       },
-    ],
+    ], overlay),
   };
 }
 
 export function setLabelLocale(glMap, locale) {
   for (const id of LOCALISED) glMap.setLayoutProperty(id, "text-field", localName(locale));
+}
+
+export function setOverlay(glMap, overlay) {
+  for (const layer of glMap.getStyle().layers) {
+    glMap.setLayoutProperty(layer.id, "visibility", isShown(layer, overlay) ? "visible" : "none");
+  }
 }

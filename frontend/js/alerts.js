@@ -77,7 +77,10 @@ function bearing8(anchor, s) {
   return DIRS[idx];
 }
 
-export function initAlerts(map, { t, showToast, geo, config, currentLocale }) {
+export function initAlerts(
+  map,
+  { t, showToast, geo, config, currentLocale, onAttribution, onAttributionRemove },
+) {
   const btn = document.getElementById("alert-btn");
   const enabled = !!(config && config.enabled);
 
@@ -97,8 +100,6 @@ export function initAlerts(map, { t, showToast, geo, config, currentLocale }) {
 
   const bbox = config.bbox || [41.2, 51.5, -6.0, 9.7]; // [S, N, W, E]
   const attribution = config.attribution;
-  const onAttribution = (html) => map.attributionControl.addAttribution(html);
-  const onAttributionRemove = (html) => map.attributionControl.removeAttribution(html);
 
   let state = "off"; // off | placing | armed | blocked
   let anchor = null; // { lat, lon, source } | null

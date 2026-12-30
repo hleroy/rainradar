@@ -84,7 +84,7 @@ just pytest
 
 ## 📜 Attribution & licence
 
-- **Radar** : [RainViewer](https://www.rainviewer.com) · [Météo-France](https://meteofrance.fr) (Licence Ouverte 2.0, quand cette source est active) · **Prévision** : [Météo-France](https://meteofrance.fr) PIAF (Licence Ouverte 2.0, avec l'heure de mise à jour) · **Fond de carte** : [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org) © [OpenStreetMap](https://www.openstreetmap.org/copyright) · **Foudre** : [Blitzortung.org](https://www.blitzortung.org) et contributeurs (usage **non commercial**)
-- Ces crédits sont obligatoires et restent affichés dans l'application.
+- **Radar** : [RainViewer](https://www.rainviewer.com) · [Météo-France](https://meteofrance.fr) (Licence Ouverte 2.0, quand cette source est active) · **Prévision** : [Météo-France](https://meteofrance.fr) PIAF (Licence Ouverte 2.0, avec l'heure de mise à jour) · **Fond de carte** : [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org) © [OpenStreetMap](https://www.openstreetmap.org/copyright) · **Départements** : [IGN Admin Express](https://www.data.gouv.fr/datasets/contours-administratifs/) via data.gouv.fr (ODbL) · **Foudre** : [Blitzortung.org](https://www.blitzortung.org) et contributeurs (usage **non commercial**)
+- Ces crédits sont obligatoires : une ligne courte reste affichée sur la carte et ouvre les crédits complets, dans « À propos ».
 
 Projet sous licence **[GNU AGPL-3.0-or-later](LICENSE)**.

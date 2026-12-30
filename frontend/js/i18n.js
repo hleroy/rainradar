@@ -67,10 +67,8 @@ export async function initI18n() {
   await load(detectLang());
 }
 
-// Toggle FR/EN, persist, and re-apply. Returns the new lang.
-export async function toggleLang() {
-  const next = locale === "fr" ? "en" : "fr";
-  localStorage.setItem("lang", next);
-  await load(next);
-  return next;
+// Switch to "fr" or "en", persist, and re-apply.
+export async function setLang(lang) {
+  localStorage.setItem("lang", lang);
+  await load(lang);
 }

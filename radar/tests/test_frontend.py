@@ -35,7 +35,7 @@ def test_index_html_has_dialog_markup():
     assert 'id="about-overlay"' in html
     assert 'role="dialog"' in html
     assert 'aria-modal="true"' in html
-    assert 'id="about-stats-list"' in html
+    assert 'id="about-credits-list"' in html
 
 
 def test_about_i18n_keys_have_fr_en_parity():
@@ -515,10 +515,12 @@ def test_frontend_never_references_meteofrance_upstream():
         assert "public-api" not in js
 
 
-def test_about_js_lists_per_provider_stats():
+def test_about_stats_leave_the_room_to_the_credits():
+    """Two counts and the live line: disk size and retention are the server's business."""
     about = _read("js", "about.js")
-    assert "providers" in about  # renders the /api/stats radar.providers breakdown
-    assert "PROVIDER_LABELS" in about
+    assert "strikes_24h" in about
+    for gone in ("storage", "retention_days", "providers"):
+        assert gone not in about
 
 
 # -- LIVE means "the cursor tracks the live edge" -----------------------------
@@ -1294,7 +1296,9 @@ def test_forecast_credit_carries_the_run_time():
     remove = "if (forecastCredit && onAttributionRemove) onAttributionRemove(forecastCredit);"
     assert remove in radar
     assert "if (credit && onAttribution) onAttribution(credit);" in radar
-    assert "lead != null && forecast && forecast.attribution" in radar
+    assert "lead != null ? forecastAttribution() : null" in radar
+    # The map's short line only names the source: the run time is in the full credit.
+    assert "forecast: forecastAttribution()" in radar
 
 
 def test_forecast_toggle_is_on_by_default_and_gated():
@@ -1409,7 +1413,7 @@ def test_basemap_sandwiches_the_rain():
     assert 250 < z < 400
     assert 'overPane.style.pointerEvents = "none"' in js
     assert 'layer(underStyle(), "tilePane")' in js
-    assert "initBasemap(map)" in _read("js", "main.js")
+    assert "initBasemap(map, {" in _read("js", "main.js")
 
 
 def test_basemap_falls_back_to_openstreetmap():
@@ -1466,3 +1470,70 @@ def test_maplibre_is_vendored_with_its_licenses_and_precached():
 def test_service_worker_registers_even_after_the_load_event():
     """Nothing holds `load` back until main() has finished awaiting the API."""
     assert 'document.readyState === "complete"' in _read("js", "main.js")
+
+
+# -- The map button, the credit line and the language switch ------------------
+
+
+def test_overlay_button_has_three_states_with_icon_and_label():
+    js = _read("js", "overlay.js")
+    states = re.findall(r'"(\w+)"', re.search(r"const STATES = \[(.*?)\]", js).group(1))
+    assert states == ["none", "borders", "cities"]
+    assert 'const DEFAULT = "cities"' in js
+    html = _read("index.html")
+    assert html.index('id="overlay-btn"') < html.index('id="clip-btn"')
+    for state in states:
+        assert f'id="i-overlay-{state}"' in html
+        for lang in ("fr", "en"):
+            assert f"overlay.{state}" in json.loads(_read("i18n", f"{lang}.json"))
+
+
+def test_hiding_the_overlay_never_looks_like_an_openfreemap_failure():
+    """A hidden map fetches no tile, so only the land may decide on the fallback."""
+    assert "if (!under.drawn) useRaster" in _read("js", "basemap.js")
+
+
+def test_department_borders_are_a_local_licensed_precached_file():
+    data = json.loads(_read("geo", "departments.json"))
+    assert data["geometry"]["type"] == "MultiLineString"
+    points = [p for line in data["geometry"]["coordinates"] for p in line]
+    assert len(points) > 5000
+    assert all(-6 < lon < 10 and 41 < lat < 52 for lon, lat in points)
+    assert "ODbL" in _read("geo", "LICENSE")
+    assert "ODbL" in _read("js", "basemap.js")  # credited in the About dialog
+    assert "/static/geo/departments.json" in _read("js", "basemap-style.js")
+    assert '"/static/geo/departments.json"' in _read("sw.js")
+
+
+def test_credit_line_is_always_on_the_map_and_opens_the_full_credits():
+    html = _read("index.html")
+    line = re.search(r'<button id="credit-line"[^>]*>([^<]*)<', html)
+    assert "hidden" not in line.group(0)
+    assert line.group(1) == "© OpenStreetMap"
+    main = _read("js", "main.js")
+    assert "attributionControl: false" in main  # replaced by the line
+    assert "about?.open({ atCredits: true })" in main
+    for name in ("alerts.js", "basemap.js", "radar.js", "lightning.js"):
+        assert "attributionControl.add" not in _read("js", name)
+    rows = re.search(r"const CREDIT_ROWS = \[(.*?)\]", _read("js", "about.js")).group(1)
+    for row in re.findall(r'"(\w+)"', rows):
+        for lang in ("fr", "en"):
+            assert f"about.credits.{row}" in json.loads(_read("i18n", f"{lang}.json"))
+
+
+def test_credits_are_rebuilt_without_running_their_markup():
+    js = _read("js", "credits.js")
+    assert "new DOMParser()" in js
+    assert "innerHTML" not in js
+    assert 'node.protocol !== "https:"' in js
+
+
+def test_language_switch_lives_in_the_settings():
+    html = _read("index.html")
+    assert "lang-toggle" not in html
+    panel = html.split('id="settings-panel"')[1].split('id="controls"')[0]
+    assert re.findall(r'data-lang="(\w+)"', panel) == ["fr", "en"]
+    sw = _read("sw.js")
+    for name in ("overlay.js", "credits.js"):
+        assert f'"/static/js/{name}"' in sw
+    assert int(re.search(r'CACHE_VERSION = "v(\d+)"', sw).group(1)) >= 33

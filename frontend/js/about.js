@@ -5,6 +5,8 @@
 // collapse the paragraphs. Stats are fetched once per open from /api/stats (the
 // server caches), and the dialog degrades gracefully if that fetch fails.
 
+import { creditNodes } from "./credits.js";
+
 const DASH = "—";
 const CREDIT_URL = "https://hleroy.com";
 const SOURCE_URL = "https://github.com/hleroy/rainradar";
@@ -17,23 +19,25 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // The standalone layers explainer ships as two documents on two short URLs, not as
 // one page with a switch — it is static HTML with no i18n runtime of its own.
 const EXPLAINER_URL = { fr: "/apropos", en: "/about" };
-// Provider labels are proper nouns (untranslated); they name the archive-stats rows
-// and match the labels in the backend's providers advert.
-const PROVIDER_LABELS = { rainviewer: "RainViewer", meteofrance: "Météo-France" };
+// Rows of the credits section, in order; a source not in use has no row.
+const CREDIT_ROWS = ["map", "departments", "rain", "forecast", "lightning"];
 
-export function initAbout({ t, formatDate, formatTime, currentLocale }) {
+// `credits()` gives the full credit (HTML) of each source, by CREDIT_ROWS name.
+export function initAbout({ t, formatDate, formatTime, currentLocale, credits }) {
   const overlay = document.getElementById("about-overlay");
   const dialog = document.getElementById("about-dialog");
   const trigger = document.getElementById("about-trigger");
   const closeBtn = document.getElementById("about-close");
   const body = document.getElementById("about-body");
-  const statsList = document.getElementById("about-stats-list");
   const statsError = document.getElementById("about-stats-error");
   const liveLine = document.getElementById("about-live");
   const figures = document.getElementById("about-figures");
+  const creditsSection = document.getElementById("about-credits");
+  const creditsList = document.getElementById("about-credits-list");
   const explainer = document.getElementById("about-explainer");
 
   let isOpen = false;
+  let opener = null; // gets the focus back on close
   let lastStats = null; // last successful payload, for re-render on locale toggle
 
   // -- formatting -------------------------------------------------------------
@@ -44,24 +48,6 @@ export function initAbout({ t, formatDate, formatTime, currentLocale }) {
 
   function num(n) {
     return n == null ? DASH : groupNumber(n);
-  }
-
-  // Archive size. Below a gigabyte, report megabytes: a fresh or small archive
-  // rounded to one decimal of a GB reads "0 GB", which looks like a failure
-  // rather than a young archive.
-  function gb(bytes) {
-    if (bytes == null) return DASH;
-    const [scaled, unit, digits] =
-      bytes < 1e9 ? [bytes / 1e6, "about.unit.mb", 0] : [bytes / 1e9, "about.unit.gb", 1];
-    const value = new Intl.NumberFormat(currentLocale(), {
-      maximumFractionDigits: digits,
-    }).format(scaled);
-    return `${value} ${t(unit)}`;
-  }
-
-  function spanText(earliest, latest) {
-    if (earliest == null || latest == null) return DASH;
-    return `${formatDate(earliest)} → ${formatDate(latest)}`;
   }
 
   function frameText(ts) {
@@ -138,26 +124,26 @@ export function initAbout({ t, formatDate, formatTime, currentLocale }) {
     explainer.hreflang = lang;
   }
 
-  // -- stats rows -------------------------------------------------------------
+  // -- credits ----------------------------------------------------------------
 
-  // `sub` marks a row that decomposes the figure above rather than standing on its
-  // own. It only sets a class: the ↳ that shows it is decoration and lives in CSS,
-  // because in the label text it landed inside the accessible name and screen
-  // readers announced it as part of the provider's.
-  function addRow(label, value, sub = false) {
-    const dt = document.createElement("dt");
-    if (sub) dt.className = "about-sub";
-    dt.textContent = label;
-    const dd = document.createElement("dd");
-    if (sub) dd.className = "about-sub";
-    dd.textContent = value;
-    statsList.append(dt, dd);
-    return dd;
+  function buildCredits() {
+    const html = credits();
+    creditsList.replaceChildren();
+    for (const row of CREDIT_ROWS) {
+      if (!html[row]) continue;
+      const dt = document.createElement("dt");
+      dt.textContent = t(`about.credits.${row}`);
+      const dd = document.createElement("dd");
+      dd.append(...creditNodes(html[row]));
+      creditsList.append(dt, dd);
+    }
   }
 
-  // A headline number: the two counts that convey the archive's scale get weight,
-  // everything else stays a reference row below. `tone` picks the accent from the
-  // app's own icon — rain-drop blue for radar, bolt amber for lightning.
+  // -- stats ------------------------------------------------------------------
+
+  // A headline number, for the two counts that convey the archive's scale. `tone`
+  // picks the accent from the app's own icon — rain-drop blue for radar, bolt amber
+  // for lightning.
   function addFigure(label, value, caption, tone) {
     const fig = document.createElement("div");
     fig.className = "about-figure";
@@ -176,14 +162,12 @@ export function initAbout({ t, formatDate, formatTime, currentLocale }) {
   }
 
   function renderStats(data) {
-    statsList.replaceChildren();
     figures.replaceChildren();
     liveLine.replaceChildren();
     statsError.hidden = true;
 
     const radar = data.radar || {};
     const lightning = data.lightning || {};
-    const storage = data.storage || {};
     const live = data.live || {};
 
     // -- is it running right now? ---------------------------------------------
@@ -206,32 +190,10 @@ export function initAbout({ t, formatDate, formatTime, currentLocale }) {
           ? null
           : t("about.suffix_24h").replace("{n}", groupNumber(lightning.strikes_24h));
       addFigure(t("about.figure.strikes"), num(lightning.archived_total), delta, "bolt");
-    } else {
-      // Without lightning there is only one count worth promoting, so disk size
-      // takes the second slot rather than leaving the row lopsided.
-      addFigure(t("about.figure.size"), gb(storage.bytes), null, "radar");
     }
-
-    // -- reference rows --------------------------------------------------------
-    // Per-source breakdown, only when more than one provider is archived. These
-    // lead the list so they still read as a breakdown of the frames figure above.
-    const providers = Array.isArray(radar.providers) ? radar.providers : [];
-    if (providers.length >= 2) {
-      for (const p of providers) {
-        addRow(PROVIDER_LABELS[p.name] || p.name, num(p.frames), true);
-      }
-    }
-    addRow(t("about.stat.span"), spanText(radar.earliest, radar.latest));
-    addRow(
-      t("about.stat.retention"),
-      radar.retention_days == null ? DASH : `${radar.retention_days} ${t("about.unit.days")}`,
-    );
-    // Promoted into a figure above when lightning is off — don't say it twice.
-    if (lightning.enabled) addRow(t("about.stat.size"), gb(storage.bytes));
   }
 
   function showStatsError() {
-    statsList.replaceChildren();
     figures.replaceChildren();
     liveLine.replaceChildren();
     statsError.hidden = false;
@@ -280,35 +242,41 @@ export function initAbout({ t, formatDate, formatTime, currentLocale }) {
 
   // -- open / close -----------------------------------------------------------
 
-  function open() {
+  // `atCredits`: opened from the map's credit line, so show that section.
+  async function open({ atCredits = false } = {}) {
     if (isOpen) return;
     isOpen = true;
+    opener = atCredits ? document.getElementById("credit-line") : trigger;
     buildProse();
+    buildCredits();
     overlay.hidden = false;
     dialog.focus();
-    loadStats();
+    if (atCredits) creditsSection.scrollIntoView();
+    await loadStats();
+    if (atCredits && isOpen) creditsSection.scrollIntoView(); // the stats pushed it down
   }
 
   function close() {
     if (!isOpen) return;
     isOpen = false;
     overlay.hidden = true;
-    if (trigger) trigger.focus(); // restore focus to the activator
+    opener?.focus();
   }
 
   function refreshI18n() {
     syncExplainerLink(); // before the guard: the href is live whether open or not
     // Static labels (title/heading/close/error) are handled by data-i18n; only
-    // the JS-built prose, credit and stat rows need an explicit re-render.
+    // the JS-built prose, credits and stats need an explicit re-render.
     if (!isOpen) return;
     buildProse();
+    buildCredits();
     if (lastStats) renderStats(lastStats);
   }
 
   // -- wiring -----------------------------------------------------------------
 
   syncExplainerLink(); // i18n is loaded before initAbout(), so the locale is known
-  if (trigger) trigger.addEventListener("click", open);
+  if (trigger) trigger.addEventListener("click", () => open());
   if (closeBtn) closeBtn.addEventListener("click", close);
   overlay.addEventListener("click", (e) => {
     if (e.target === overlay) close(); // backdrop click; clicks inside don't close

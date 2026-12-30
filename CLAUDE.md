@@ -126,7 +126,7 @@ So, in an environment whose ambient Python is older (Claude Code on the web ship
   like a measurement, told apart by the timeline segment, the pill and the label;
   it is Météo-France-only, live-window-only, **never** exported, **never** drives an
   alert, and is never described in copy as a measurement. The PIAF credit with the
-  run time is shown while a forecast frame is (Licence Ouverte: source + update date).
+  run time is in the About dialog's credits (Licence Ouverte: source + update date).
 - **The tile matrix is computed from `RADAR_BBOX`** (62 tiles, zoom 3–7 for the
   default France incl. Corsica bbox). Never hardcode the list — a test asserts the
   count is 62; the Météo-France render iterates `radar.tiles`, never a hardcoded list.
@@ -146,12 +146,13 @@ So, in an environment whose ambient Python is older (Claude Code on the web ship
 - **All archive time math is UTC** and explicit (`time.gmtime`,
   `datetime.now(tz=UTC)`), independent of Django's display `TIME_ZONE`. The tile
   date directory is the **UTC** date of the frame timestamp.
-- **Mandatory attribution stays visible:** RainViewer credit (from the backend
-  `attribution` field) + “© OpenStreetMap contributors” (with OpenFreeMap and
-  OpenMapTiles while the vector base map is showing), plus the Blitzortung
-  credit (`lightning.attribution`) whenever the lightning layer is active — all in
-  Leaflet's attribution control. RainViewer's free terms and Blitzortung's
-  non-commercial community terms require it.
+- **Mandatory attribution stays visible:** one short line always on the map
+  (`frontend/js/credits.js`) names every source in use: “© OpenStreetMap”, the active radar
+  provider, plus Blitzortung whenever the lightning layer or an alert is active. It opens
+  the full credits in the About dialog: the backend `attribution` fields verbatim,
+  OpenFreeMap and OpenMapTiles while the vector base map is showing, the department
+  borders' source, and PIAF with its run time. RainViewer's free terms, Blitzortung's
+  non-commercial community terms and the data licences require it; never hide the line.
 - **The base map is split around the rain, and must always have a way out.**
   `frontend/js/basemap.js` draws land and sea *under* the rain and the coast, borders and
   city names *over* it (two MapLibre layers fed by OpenFreeMap, which promises no

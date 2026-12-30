@@ -159,6 +159,24 @@
           <path d="m5.5 12.5 4.5 4.5 8.5-10" />
         </g>
       </symbol>
+      <symbol id="i-overlay-none" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6.2 9 4l6 2.2L20 4v13.8L15 20l-6-2.2L4 20Z" opacity="0.55" />
+          <path d="M3 21 21 3" />
+        </g>
+      </symbol>
+      <symbol id="i-overlay-borders" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6.2 9 4l6 2.2L20 4v13.8L15 20l-6-2.2L4 20Z" />
+          <path d="M9 4v13.8M15 6.2V20" stroke-dasharray="2.2 2.6" />
+        </g>
+      </symbol>
+      <symbol id="i-overlay-cities" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6.2 9 4l6 2.2L20 4v13.8L15 20l-6-2.2L4 20Z" />
+          <path d="M8.6 15.6 12 8l3.4 7.6M9.8 13.2h4.4" stroke-width="2" />
+        </g>
+      </symbol>
       <symbol id="i-clap" viewBox="0 0 24 24">
         <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
@@ -176,13 +194,15 @@
           <span data-i18n="app.title">Rain radar</span>
         </button>
       </h1>
+      <!-- What is drawn over the rain: nothing, borders, or borders and cities. Icon
+           and label follow the state (overlay.js). -->
+      <button id="overlay-btn" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-overlay-cities" /></svg>
+      </button>
       <!-- Share/export is an app-level action, not a map-state toggle, so it
-           sits in the topbar chrome (next to About/language), not the tool rail. -->
+           sits in the topbar chrome (next to About), not the tool rail. -->
       <button id="clip-btn" type="button" data-i18n-title="clip.export" aria-label="Share as video">
         <svg class="icon" aria-hidden="true"><use href="#i-clap" /></svg>
-      </button>
-      <button id="lang-toggle" type="button" title="FR/EN">
-        <span data-lang="fr">FR</span><span data-lang="en">EN</span>
       </button>
     </header>
 
@@ -270,6 +290,14 @@
         </label>
         <p class="settings-note" data-i18n="settings.rings_note">Alerts stay active either way.</p>
       </div>
+      <!-- Not translated: whoever needs this row can't read the current language. -->
+      <div class="settings-row">
+        <span class="settings-label" id="setting-lang-label">Langue · Language</span>
+        <div id="setting-lang" role="group" aria-labelledby="setting-lang-label">
+          <button type="button" data-lang="fr" lang="fr">Français</button>
+          <button type="button" data-lang="en" lang="en">English</button>
+        </div>
+      </div>
     </div>
 
     <!-- Transport bar (redesign): strictly time travel — LIVE, frame step/play,
@@ -335,6 +363,9 @@
         ×
       </button>
     </div>
+
+    <!-- Mandatory data credits, one line, always visible; opens the full ones (credits.js). -->
+    <button id="credit-line" type="button" aria-haspopup="dialog">© OpenStreetMap</button>
 
     <div id="toast" data-show="false" role="status" aria-live="polite"></div>
 
@@ -415,10 +446,13 @@
           <h3 data-i18n="about.stats.heading">Statistics</h3>
           <p id="about-live"><!-- live line built by about.js --></p>
           <div id="about-figures"><!-- headline figures built by about.js --></div>
-          <dl id="about-stats-list"><!-- rows built by about.js --></dl>
           <p id="about-stats-error" hidden data-i18n="about.stats.error">
             Statistics are unavailable right now.
           </p>
+        </section>
+        <section id="about-credits">
+          <h3 data-i18n="about.credits.heading">Credits</h3>
+          <dl id="about-credits-list"><!-- rows built by about.js --></dl>
         </section>
       </div>
     </div>
