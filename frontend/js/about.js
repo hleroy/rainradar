@@ -2,12 +2,10 @@
 // the lightning legend, its rich content (intro paragraphs + the credit link) is
 // built in JS from t() lookups and re-translated on language toggle — i18n.js's
 // applyTranslations() sets textContent, which would strip the credit's <a> and
-// collapse the paragraphs. Stats are fetched once per open from /api/stats (the
-// server caches), and the dialog degrades gracefully if that fetch fails.
+// collapse the paragraphs.
 
 import { creditNodes } from "./credits.js";
 
-const DASH = "—";
 const CREDIT_URL = "https://hleroy.com";
 const SOURCE_URL = "https://github.com/hleroy/rainradar";
 // GitHub's mark (Octicons, MIT), inlined rather than fetched: the CSP blocks
@@ -20,39 +18,21 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // one page with a switch — it is static HTML with no i18n runtime of its own.
 const EXPLAINER_URL = { fr: "/apropos", en: "/about" };
 // Rows of the credits section, in order; a source not in use has no row.
-const CREDIT_ROWS = ["map", "departments", "rain", "forecast", "lightning"];
+const CREDIT_ROWS = ["software", "map", "departments", "rain", "forecast", "lightning"];
 
 // `credits()` gives the full credit (HTML) of each source, by CREDIT_ROWS name.
-export function initAbout({ t, formatDate, formatTime, currentLocale, credits }) {
+export function initAbout({ t, currentLocale, credits }) {
   const overlay = document.getElementById("about-overlay");
   const dialog = document.getElementById("about-dialog");
   const trigger = document.getElementById("about-trigger");
   const closeBtn = document.getElementById("about-close");
   const body = document.getElementById("about-body");
-  const statsError = document.getElementById("about-stats-error");
-  const liveLine = document.getElementById("about-live");
-  const figures = document.getElementById("about-figures");
   const creditsSection = document.getElementById("about-credits");
   const creditsList = document.getElementById("about-credits-list");
   const explainer = document.getElementById("about-explainer");
 
   let isOpen = false;
   let opener = null; // gets the focus back on close
-  let lastStats = null; // last successful payload, for re-render on locale toggle
-
-  // -- formatting -------------------------------------------------------------
-
-  function groupNumber(n) {
-    return new Intl.NumberFormat(currentLocale()).format(n);
-  }
-
-  function num(n) {
-    return n == null ? DASH : groupNumber(n);
-  }
-
-  function frameText(ts) {
-    return ts == null ? DASH : `${formatTime(ts)} ${formatDate(ts)}`;
-  }
 
   // -- prose + credit (built in JS, re-translated on toggle) ------------------
 
@@ -124,6 +104,17 @@ export function initAbout({ t, formatDate, formatTime, currentLocale, credits })
     explainer.hreflang = lang;
   }
 
+  // The flag Leaflet's own credit carries, drawn from index.html's sprite.
+  function leafletFlag() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "leaflet-flag");
+    svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS(SVG_NS, "use");
+    use.setAttribute("href", "#i-leaflet-flag");
+    svg.appendChild(use);
+    return svg;
+  }
+
   // -- credits ----------------------------------------------------------------
 
   function buildCredits() {
@@ -134,80 +125,9 @@ export function initAbout({ t, formatDate, formatTime, currentLocale, credits })
       const dt = document.createElement("dt");
       dt.textContent = t(`about.credits.${row}`);
       const dd = document.createElement("dd");
+      if (row === "software") dd.append(leafletFlag(), " ");
       dd.append(...creditNodes(html[row]));
       creditsList.append(dt, dd);
-    }
-  }
-
-  // -- stats ------------------------------------------------------------------
-
-  // A headline number, for the two counts that convey the archive's scale. `tone`
-  // picks the accent from the app's own icon — rain-drop blue for radar, bolt amber
-  // for lightning.
-  function addFigure(label, value, caption, tone) {
-    const fig = document.createElement("div");
-    fig.className = "about-figure";
-    fig.dataset.tone = tone;
-    const v = document.createElement("strong");
-    v.textContent = value;
-    const l = document.createElement("span");
-    l.textContent = label;
-    fig.append(v, l);
-    if (caption) {
-      const c = document.createElement("em");
-      c.textContent = caption;
-      fig.appendChild(c);
-    }
-    figures.appendChild(fig);
-  }
-
-  function renderStats(data) {
-    figures.replaceChildren();
-    liveLine.replaceChildren();
-    statsError.hidden = true;
-
-    const radar = data.radar || {};
-    const lightning = data.lightning || {};
-    const live = data.live || {};
-
-    // -- is it running right now? ---------------------------------------------
-    const dot = document.createElement("i");
-    dot.className = "about-dot";
-    // Only claim "live" when the backend actually reports a recent frame; the dot
-    // is the one animated element in the dialog, so it must not lie.
-    dot.dataset.live = String(live.last_frame != null);
-    liveLine.append(dot, `${t("about.stat.live")} ${frameText(live.last_frame)}`);
-    if (lightning.enabled) {
-      const wsKey = lightning.ws_connected ? "about.stat.ws_on" : "about.stat.ws_off";
-      liveLine.append(` · ${t(wsKey)}`);
-    }
-
-    // -- headline figures ------------------------------------------------------
-    addFigure(t("about.figure.frames"), num(radar.frames_total), null, "radar");
-    if (lightning.enabled) {
-      const delta =
-        lightning.strikes_24h == null
-          ? null
-          : t("about.suffix_24h").replace("{n}", groupNumber(lightning.strikes_24h));
-      addFigure(t("about.figure.strikes"), num(lightning.archived_total), delta, "bolt");
-    }
-  }
-
-  function showStatsError() {
-    figures.replaceChildren();
-    liveLine.replaceChildren();
-    statsError.hidden = false;
-  }
-
-  async function loadStats() {
-    try {
-      const resp = await fetch("/api/stats");
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      lastStats = await resp.json();
-      renderStats(lastStats);
-    } catch {
-      lastStats = null;
-      showStatsError(); // prose still shows; only the stats area degrades
     }
   }
 
@@ -243,7 +163,7 @@ export function initAbout({ t, formatDate, formatTime, currentLocale, credits })
   // -- open / close -----------------------------------------------------------
 
   // `atCredits`: opened from the map's credit line, so show that section.
-  async function open({ atCredits = false } = {}) {
+  function open({ atCredits = false } = {}) {
     if (isOpen) return;
     isOpen = true;
     opener = atCredits ? document.getElementById("credit-line") : trigger;
@@ -252,8 +172,6 @@ export function initAbout({ t, formatDate, formatTime, currentLocale, credits })
     overlay.hidden = false;
     dialog.focus();
     if (atCredits) creditsSection.scrollIntoView();
-    await loadStats();
-    if (atCredits && isOpen) creditsSection.scrollIntoView(); // the stats pushed it down
   }
 
   function close() {
@@ -265,12 +183,11 @@ export function initAbout({ t, formatDate, formatTime, currentLocale, credits })
 
   function refreshI18n() {
     syncExplainerLink(); // before the guard: the href is live whether open or not
-    // Static labels (title/heading/close/error) are handled by data-i18n; only
-    // the JS-built prose, credits and stats need an explicit re-render.
+    // Static labels (title/heading/close) are handled by data-i18n; only
+    // the JS-built prose and credits need an explicit re-render.
     if (!isOpen) return;
     buildProse();
     buildCredits();
-    if (lastStats) renderStats(lastStats);
   }
 
   // -- wiring -----------------------------------------------------------------

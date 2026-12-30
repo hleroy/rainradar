@@ -8,7 +8,7 @@ as *best-known, not guaranteed*. A single malformed frame logs ``parse_failed``
 stay protocol-agnostic, so a protocol change is a one-file fix here.
 
 Blitzortung data is community, **non-commercial** use only and carries a
-mandatory attribution ("Lightning data: Blitzortung.org and contributors", with
+mandatory attribution ("Blitzortung.org and contributors", with
 a link); see :meth:`BlitzortungSource.attribution` and the README. This app is
 self-hosted, personal and non-commercial.
 
@@ -35,10 +35,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("radar.lightning")
 
-# Mandatory credit, shown in the Leaflet attribution control while the layer is
+# Mandatory credit, shown on the map and in the About dialog while the layer is
 # active. Non-commercial community data.
 _ATTRIBUTION = (
-    'Lightning data: <a href="https://www.blitzortung.org" '
+    '<a href="https://www.blitzortung.org" '
     'target="_blank" rel="noopener">Blitzortung.org and contributors</a>'
 )
 

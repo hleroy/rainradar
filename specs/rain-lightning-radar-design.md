@@ -252,7 +252,7 @@ it is.
 | Poll cadence    | 300 s                                        | 60 s (cheap catalog GET; product downloads only on a new `validity_time`)    |
 | Rate limit      | Undocumented; free tier **429s under burst** | 850 req / 5 min                                                              |
 | Per-frame work  | 62 tile GETs                                 | 1 product download (2 with the wash) + one in-process render of all 62 tiles |
-| Attribution     | "Weather data by Rain Viewer"                | "Données Météo-France (Licence Ouverte 2.0)"                                 |
+| Attribution     | "Weather data by Rain Viewer"                | "Météo-France"                                                               |
 
 The decisive difference: **RainViewer hands you tiles; Météo-France hands you raw
 geophysical grids.** Putting the latter on a Leaflet map requires a render pipeline the
@@ -973,7 +973,7 @@ stream sets its own headers and is exempt.
 | `GET /api/lightning/history?from=&to=[&bbox=]`      | `{strikes[], truncated, attribution}`                                                 | ≤ 24 h span, ≤ 50 000 strikes (newest kept)                                                                                                      |
 | `POST /api/alerts/subscribe`                        | `{ok:true}`                                                                           | Upsert a Web Push subscription by endpoint; 404 when the flag is off                                                                             |
 | `POST /api/alerts/unsubscribe`                      | `{ok:true}`                                                                           | Deletes the row; idempotent                                                                                                                      |
-| `GET /api/stats`                                    | About-dialog JSON                                                                     | Redis-cached 60 s; degrades to nulls, never 5xx                                                                                                  |
+| `GET /api/stats`                                    | Archive statistics                                                                    | Redis-cached 60 s; degrades to nulls, never 5xx                                                                                                  |
 | `GET /metrics`                                      | Prometheus text                                                                       | Public by design; Redis-cached 30 s                                                                                                              |
 | `GET /healthz` · `GET /readyz`                      | `{status}`                                                                            | Liveness (always 200) · readiness (Redis + DB reachable)                                                                                         |
 
@@ -1096,13 +1096,14 @@ Non-negotiable, because the data licences require it. The credits live in two pl
 (`credits.js`), because in full they covered four lines of a phone's map:
 
 - **On the map, always visible**, one short line naming every source in use:
-  "© OpenStreetMap", the active radar provider, and Blitzortung whenever the lightning
+  Leaflet with its flag, "© OpenStreetMap", the active radar provider, and Blitzortung whenever the lightning
   layer or an alert is active. It replaces Leaflet's attribution control, and a tap on it
   opens the full credits.
 - **In the About dialog, in full**: the backend's `attribution` fields verbatim, plus
   OpenFreeMap and OpenMapTiles while the vector base map is showing and the department
   borders' source. The PIAF credit is followed by the run time ("mise à jour 14:15"):
-  Etalab's Licence Ouverte requires both the source and the date of last update.
+  Etalab's Licence Ouverte requires both the source and the date of last update. Licence
+  names are left out for brevity: each credit links to its source, which states them.
 
 The credit strings are the one HTML-bearing data path from backend to DOM. `credits.js`
 rebuilds them from their text and https links only; the CSP on the shell document is the

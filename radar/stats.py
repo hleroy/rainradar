@@ -1,4 +1,4 @@
-"""Archive statistics for the About dialog's ``GET /api/stats``.
+"""Archive statistics for ``GET /api/stats``.
 
 Re-shapes counts the app already gathers for ``/metrics`` (``radar/metrics.py``)
 into the pinned JSON shape. Read-only and best-effort: every individual

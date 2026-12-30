@@ -112,7 +112,7 @@ async def test_advert_shows_the_hour_after_the_newest_observation(async_client):
     assert forecast["run"] == run
     assert forecast["tile_base"] == f"/forecast/{run}"
     assert "Météo-France" in forecast["attribution"]
-    assert "Licence Ouverte" in forecast["attribution"]
+    assert "PIAF" in forecast["attribution"]
     assert _valids(forecast) == list(range(obs + STEP, obs + 3600 + 1, STEP))
     assert len(forecast["frames"]) == 12
 

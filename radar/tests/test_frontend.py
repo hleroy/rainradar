@@ -515,12 +515,10 @@ def test_frontend_never_references_meteofrance_upstream():
         assert "public-api" not in js
 
 
-def test_about_stats_leave_the_room_to_the_credits():
-    """Two counts and the live line: disk size and retention are the server's business."""
-    about = _read("js", "about.js")
-    assert "strikes_24h" in about
-    for gone in ("storage", "retention_days", "providers"):
-        assert gone not in about
+def test_about_dialog_has_no_statistics():
+    """It has to fit a phone without scrolling: the credits took their place."""
+    assert "/api/stats" not in _read("js", "about.js")
+    assert "about-stats" not in _read("index.html")
 
 
 # -- LIVE means "the cursor tracks the live edge" -----------------------------
@@ -1500,16 +1498,19 @@ def test_department_borders_are_a_local_licensed_precached_file():
     assert len(points) > 5000
     assert all(-6 < lon < 10 and 41 < lat < 52 for lon, lat in points)
     assert "ODbL" in _read("geo", "LICENSE")
-    assert "ODbL" in _read("js", "basemap.js")  # credited in the About dialog
+    # Credited in the About dialog, with a link to the page that states the licence.
+    assert "data.gouv.fr/datasets/contours-administratifs/" in _read("js", "basemap.js")
     assert "/static/geo/departments.json" in _read("js", "basemap-style.js")
     assert '"/static/geo/departments.json"' in _read("sw.js")
 
 
 def test_credit_line_is_always_on_the_map_and_opens_the_full_credits():
     html = _read("index.html")
-    line = re.search(r'<button id="credit-line"[^>]*>([^<]*)<', html)
-    assert "hidden" not in line.group(0)
-    assert line.group(1) == "© OpenStreetMap"
+    line = re.search(r'<button id="credit-line"([^>]*)>(.*?)</button>', html, re.DOTALL)
+    assert "hidden" not in line.group(1)
+    assert 'href="#i-leaflet-flag"' in line.group(2)
+    assert "Leaflet" in line.group(2)
+    assert '<span id="credit-names">© OpenStreetMap</span>' in line.group(2)
     main = _read("js", "main.js")
     assert "attributionControl: false" in main  # replaced by the line
     assert "about?.open({ atCredits: true })" in main

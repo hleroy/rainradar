@@ -145,6 +145,11 @@ body {
   cursor: pointer;
 }
 
+.leaflet-flag {
+  width: 12px;
+  height: 8px;
+}
+
 #credit-line:hover {
   text-decoration: underline;
 }
@@ -1239,114 +1244,6 @@ body {
   color: #5c636a;
 }
 
-/* The readout: the only place the archive behind the map surfaces, so it gets a
-   hierarchy — is it alive, then the two counts that convey scale. It stays in the
-   app's light chrome; its two accents are lifted from the app's own icon. */
-#about-stats {
-  --ro-muted: #5c636a;
-  --ro-rule: #e2e6ea;
-  --ro-radar: var(--accent); /* favicon drops → radar */
-  --ro-bolt: #f5a623; /* favicon bolt → lightning */
-  margin-top: 1rem;
-  padding: 14px 16px 16px;
-  border: 1px solid var(--ro-rule);
-  border-radius: 10px;
-  background: #f8fafc;
-}
-
-#about-stats h3 {
-  margin: 0;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ro-muted);
-}
-
-/* Live line — the "is it actually running" answer, before any total. */
-#about-live {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 0;
-  font-size: 0.85rem;
-  color: var(--ro-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.about-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #b4bcc5;
-}
-
-.about-dot[data-live="true"] {
-  background: var(--ro-radar);
-  box-shadow: 0 0 0 0 rgba(30, 102, 245, 0.5);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .about-dot[data-live="true"] {
-    animation: about-pulse 2.4s ease-out infinite;
-  }
-}
-
-@keyframes about-pulse {
-  70% {
-    box-shadow: 0 0 0 7px rgba(30, 102, 245, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(30, 102, 245, 0);
-  }
-}
-
-#about-figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px 18px;
-  margin: 14px 0 0;
-}
-
-.about-figure {
-  display: grid;
-  gap: 1px;
-  padding-left: 10px;
-  border-left: 2px solid var(--ro-radar);
-}
-
-.about-figure[data-tone="bolt"] {
-  border-left-color: var(--ro-bolt);
-}
-
-.about-figure strong {
-  font-size: 1.45rem;
-  font-weight: 650;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.about-figure span {
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ro-muted);
-}
-
-.about-figure em {
-  font-style: normal;
-  font-size: 0.75rem;
-  color: var(--ro-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-#about-stats-error {
-  margin: 10px 0 0;
-  color: #9b1c1c;
-  font-size: 0.9rem;
-}
-
 #about-credits {
   margin-top: 1rem;
 }
@@ -1386,7 +1283,6 @@ body {
 #about-body .about-byline {
   margin: 0.75rem 0 0;
   font-size: 0.85rem;
-  color: var(--ro-muted);
 }
 
 /* Muted rather than accent, but underlined at rest: colour alone is not an
@@ -1394,7 +1290,6 @@ body {
 #about-body .about-byline a {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--ro-rule);
 }
 
 #about-body .about-byline a:hover,
@@ -1652,42 +1547,6 @@ body {
 
   .about-explainer-text small {
     font-size: 0.72rem;
-  }
-
-  #about-stats {
-    margin-top: 0.85rem;
-    padding: 12px 12px 13px;
-  }
-
-  #about-live {
-    margin-top: 8px;
-    font-size: 0.76rem;
-  }
-
-  #about-figures {
-    /* Pinned to two columns: auto-fit's 120px minimum no longer fits twice here,
-       so it fell back to one figure per row — two short numbers stacked into a
-       full screen of scrolling. */
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 12px;
-    margin-top: 11px;
-  }
-
-  .about-figure {
-    padding-left: 8px;
-  }
-
-  .about-figure strong {
-    font-size: 1.2rem;
-  }
-
-  .about-figure span {
-    font-size: 0.64rem;
-    letter-spacing: 0.06em;
-  }
-
-  .about-figure em {
-    font-size: 0.68rem;
   }
 }
 

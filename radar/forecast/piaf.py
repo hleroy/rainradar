@@ -48,8 +48,7 @@ _BACKOFF_JITTER = 0.5
 # Etalab Licence Ouverte 2.0: name the source. The other half of the licence, the date
 # of the last update, is the run's reference time — the frontend shows it next to this.
 _ATTRIBUTION = (
-    'Prévision <a href="https://meteofrance.fr" target="_blank" '
-    'rel="noopener">Météo-France</a> PIAF (Licence Ouverte 2.0)'
+    '<a href="https://meteofrance.fr" target="_blank" rel="noopener">Météo-France</a> PIAF'
 )
 
 
