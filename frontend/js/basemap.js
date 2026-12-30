@@ -12,7 +12,7 @@
 // except the video export, which asks for a snapshot().
 
 import { currentLocale } from "./i18n.js";
-import { overStyle, setLabelLocale, underStyle } from "./basemap-style.js";
+import { overStyle, setLabelLocale, setOverlay, underStyle } from "./basemap-style.js";
 
 const OSM_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
@@ -20,6 +20,11 @@ const OSM_ATTR = `© ${link("https://www.openstreetmap.org/copyright", "OpenStre
 const VECTOR_ATTR =
   `${link("https://openfreemap.org", "OpenFreeMap")} ` +
   `${link("https://www.openmaptiles.org/", "© OpenMapTiles")} ${OSM_ATTR}`;
+
+// Drawn by our own file, not by the tiles: see scripts/build_departments.py.
+const DEPARTMENTS_ATTR =
+  `${link("https://www.data.gouv.fr/datasets/contours-administratifs/", "IGN Admin Express")} ` +
+  "2026, data.gouv.fr (ODbL)";
 
 const VENDOR = "/static/vendor/maplibre/";
 const START_TIMEOUT_MS = 12_000; // no tile at all by then: use the raster map
@@ -47,10 +52,12 @@ function hasWebGL2() {
   return !!gl;
 }
 
-export function initBasemap(map) {
+// `overlay`: what to draw over the rain, "none", "borders" or "cities" (overlay.js).
+export function initBasemap(map, { overlay }) {
   let layers = []; // [under, over] while the vector map is in use, else empty
   let raster = null;
   let startTimer = null;
+  let onFallback = null;
 
   const overPane = map.createPane("over");
   overPane.style.zIndex = 350; // above the rain (250), below the lightning (400)
@@ -68,15 +75,14 @@ export function initBasemap(map) {
         layer.getContainer()?.remove(); // WebGL never started: nothing else to undo
       }
     }
-    if (layers.length) map.attributionControl.removeAttribution(VECTOR_ATTR);
     layers = [];
     // crossOrigin keeps the tiles CORS-clean, so the video export can read them back
     // off a canvas from the HTTP cache (no extra OSM request).
     raster = L.tileLayer(OSM_URL, {
-      attribution: OSM_ATTR,
       maxZoom: 19,
       crossOrigin: "anonymous",
     }).addTo(map);
+    onFallback?.();
   }
 
   // The plugin stops following the map between `zoomstart` and `zoomend`, but
@@ -99,6 +105,7 @@ export function initBasemap(map) {
       failures = 0;
     });
     glMap.on("error", (e) => {
+      if (e.sourceId === "departments") return; // our own file; the map is fine without it
       if (!navigator.onLine && state.drawn) return; // our side; the raster would fail too
       failures += 1;
       const noTileIndex = e.sourceId === "openmaptiles" && !e.tile;
@@ -114,12 +121,13 @@ export function initBasemap(map) {
     await loadScript(`${VENDOR}leaflet-maplibre-gl.js`);
     const layer = (style, pane) =>
       L.maplibreGL({ style, pane, attributionControl: false });
-    layers = [layer(underStyle(), "tilePane"), layer(overStyle(currentLocale()), "over")];
-    map.attributionControl.addAttribution(VECTOR_ATTR);
-    const states = layers.map((l) => watch(l.addTo(map).getMaplibreMap()));
+    layers = [layer(underStyle(), "tilePane"), layer(overStyle(currentLocale(), overlay), "over")];
+    // The land alone tells whether OpenFreeMap answers: the other map fetches no tile
+    // while nothing is shown over the rain.
+    const [under] = layers.map((l) => watch(l.addTo(map).getMaplibreMap()));
     map.on("moveend", resync);
     startTimer = setTimeout(() => {
-      if (!states.every((s) => s.drawn)) useRaster("no tile received");
+      if (!under.drawn) useRaster("no tile received");
     }, START_TIMEOUT_MS);
   }
 
@@ -160,10 +168,29 @@ export function initBasemap(map) {
     return canvas;
   }
 
+  // Change the map over the rain. Its style takes a moment to load after start(), and
+  // refuses changes until then.
+  function restyle(change) {
+    if (!layers.length) return;
+    const glMap = layers[1].getMaplibreMap();
+    if (glMap.getLayer("coast")) change(glMap);
+    else glMap.once("style.load", () => change(glMap));
+  }
+
   return {
     refreshI18n() {
-      if (layers.length) setLabelLocale(layers[1].getMaplibreMap(), currentLocale());
+      restyle((glMap) => setLabelLocale(glMap, currentLocale()));
     },
+    setOverlay(next) {
+      overlay = next;
+      restyle((glMap) => setOverlay(glMap, overlay));
+    },
+    onFallback(fn) {
+      onFallback = fn;
+      if (raster) fn();
+    },
+    // Full credits for the About dialog; departments only while we draw them ourselves.
+    credits: () => (raster ? { map: OSM_ATTR } : { map: VECTOR_ATTR, departments: DEPARTMENTS_ATTR }),
     // For the video export. `ready()` first, then `snapshot()` in the same task as the
     // rest of the geometry. Null while the raster map is showing: its tiles are plain
     // images, which clip.js draws itself.
@@ -173,7 +200,9 @@ export function initBasemap(map) {
     snapshot() {
       if (!layers.length) return null;
       const [under, over] = layers.map(capture);
-      return { under, over, attribution: VECTOR_ATTR };
+      const attribution =
+        overlay === "none" ? VECTOR_ATTR : `${VECTOR_ATTR} · ${DEPARTMENTS_ATTR}`;
+      return { under, over, attribution };
     },
   };
 }

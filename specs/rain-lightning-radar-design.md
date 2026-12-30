@@ -1092,14 +1092,21 @@ a failed fetch like any other.
 
 ### 13.2 Mandatory attribution
 
-Non-negotiable, because the data licences require it: the active radar provider's credit
-(taken verbatim from the backend `attribution` field), "© OpenStreetMap contributors"
-(with OpenFreeMap and OpenMapTiles while the vector base map is showing),
-and the Blitzortung credit whenever the lightning layer is active — all in Leaflet's
-attribution control. While a forecast frame is on screen the PIAF credit joins them,
-followed by the run time ("mise à jour 14:15"): Etalab's Licence Ouverte requires both
-the source and the date of last update. The credit strings are the one HTML-bearing data path from backend
-to DOM, which is why the CSP on the shell document is the backstop for them.
+Non-negotiable, because the data licences require it. The credits live in two places
+(`credits.js`), because in full they covered four lines of a phone's map:
+
+- **On the map, always visible**, one short line naming every source in use:
+  "© OpenStreetMap", the active radar provider, and Blitzortung whenever the lightning
+  layer or an alert is active. It replaces Leaflet's attribution control, and a tap on it
+  opens the full credits.
+- **In the About dialog, in full**: the backend's `attribution` fields verbatim, plus
+  OpenFreeMap and OpenMapTiles while the vector base map is showing and the department
+  borders' source. The PIAF credit is followed by the run time ("mise à jour 14:15"):
+  Etalab's Licence Ouverte requires both the source and the date of last update.
+
+The credit strings are the one HTML-bearing data path from backend to DOM. `credits.js`
+rebuilds them from their text and https links only; the CSP on the shell document is the
+backstop.
 
 ### 13.3 Internationalisation
 
@@ -1112,7 +1119,7 @@ concerns:
 2. **Locale-aware formatting** — the browser's native `Intl`, zero dependencies. This is
    why the API returns raw epochs (§12.2).
 3. **Detection and selection** — saved choice in `localStorage`, else `navigator.language`
-   mapped to fr/en, with a visible FR|EN toggle. `<html lang>` is updated on change so
+   mapped to fr/en, with a switch in the settings, titled in both languages. `<html lang>` is updated on change so
    screen readers and hyphenation follow.
 
 Modules that build rich content in JS (the lightning legend, the About dialog's prose,
@@ -1377,8 +1384,14 @@ Both map panes are MapLibre maps inside Leaflet layers, fed by
 - **Names are cities and towns only.** France's main cities come from a short list in
   `basemap-style.js` and always win the label space: OpenFreeMap leaves several (Nantes,
   Brest, Dijon…) out of its low-zoom tiles and has no country field to rank by. Names from
-  the tiles follow the interface language. Department borders exist in the tiles only from
-  Leaflet zoom 10.
+  the tiles follow the interface language.
+- **Department borders show at every zoom.** The tiles only have them from Leaflet zoom 10,
+  so below that they come from `frontend/geo/departments.json` (~40 KB compressed, ODbL),
+  rebuilt by `scripts/build_departments.py`.
+- **A top-bar button chooses what goes over the rain** (`overlay.js`): nothing, borders and
+  coastline, or those plus city names (the default). The choice is kept per browser and the
+  video export matches it. While nothing is shown the upper map fetches no tile, so only the
+  land decides whether OpenFreeMap answers. The button disappears on the OSM fallback.
 - **There is always a way out.** OpenFreeMap promises no availability. Without WebGL 2, or
   when the library, the tile index or the tiles fail or never arrive, `basemap.js` drops
   both layers for OSM's raster tiles under the rain. Nothing else waits for the base map.

@@ -13,7 +13,7 @@
 //     on `controllerchange` (main.js), never on first install, and deferred while a
 //     video export is mid-render.
 
-const CACHE_VERSION = "v32"; // bump on every release that changes shell assets
+const CACHE_VERSION = "v33"; // bump on every release that changes shell assets
 const CACHE_NAME = `rainradar-shell-${CACHE_VERSION}`;
 
 // Explicit (no build manifest exists — vanilla ES modules, no hashing). Every entry
@@ -30,6 +30,8 @@ const STATIC_SHELL = [
   "/static/js/i18n.js",
   "/static/js/basemap.js",
   "/static/js/basemap-style.js",
+  "/static/js/overlay.js",
+  "/static/js/credits.js",
   "/static/js/geo.js",
   "/static/js/radar.js",
   "/static/js/lightning.js",
@@ -46,6 +48,7 @@ const STATIC_SHELL = [
   "/static/vendor/maplibre/maplibre-gl.js",
   "/static/vendor/maplibre/leaflet-maplibre-gl.js",
   "/static/vendor/mediabunny/mediabunny.js",
+  "/static/geo/departments.json",
   "/static/i18n/fr.json",
   "/static/i18n/en.json",
   "/static/manifest.webmanifest",

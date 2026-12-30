@@ -90,7 +90,7 @@ export async function initRadar(
   let gaps = [];
   let forecast = null; // the /api/radar/frames "forecast" advert
   let forecastOn = loadStoredForecast();
-  let forecastCredit = null; // the forecast credit currently in the attribution control
+  let forecastCredit = null; // the forecast credit currently on the map
   let lightningConfig = null; // the /api/radar/frames "lightning" advert
   let attribution = null; // the active provider's mandatory credit (HTML), for the clip caption
   let provider = loadStoredProvider(); // active radar source; adopted from the advert if null
@@ -543,15 +543,19 @@ export async function initRadar(
       forecastTag.dataset.show = lead != null ? "true" : "false";
       forecastTag.textContent = t("forecast.tag");
     }
-    const credit =
-      lead != null && forecast && forecast.attribution
-        ? `${forecast.attribution}, ${t("forecast.updated").replace("{time}", formatTime(forecast.run))}`
-        : null;
+    const credit = lead != null ? forecastAttribution() : null;
     if (credit !== forecastCredit) {
       if (forecastCredit && onAttributionRemove) onAttributionRemove(forecastCredit);
       forecastCredit = credit;
       if (credit && onAttribution) onAttribution(credit);
     }
+  }
+
+  // The forecast credit, with the run time: the licence asks for the date of last update.
+  function forecastAttribution() {
+    if (!forecast?.attribution || !forecast.run) return null;
+    const updated = t("forecast.updated").replace("{time}", formatTime(forecast.run));
+    return `${forecast.attribution}, ${updated}`;
   }
 
   function setScrubberRange() {
@@ -866,7 +870,7 @@ export async function initRadar(
 
   // -- provider switch (settings popover) -------------------------------------
 
-  // Swap the Leaflet attribution + clip caption to the active provider's credit on a
+  // Swap the map credit + clip caption to the active provider's credit on a
   // source switch (OSM + lightning credits are untouched — they aren't ours to remove).
   function swapAttribution(entry) {
     const html = entry ? entry.attribution : null;
@@ -980,6 +984,8 @@ export async function initRadar(
     },
     // For the lightning overlay: the bootstrap advert + a state snapshot to sync.
     lightning: lightningConfig,
+    // Full credits for the About dialog.
+    credits: () => ({ rain: attribution, forecast: forecastAttribution() }),
     getState: radarState,
     // For the settings popover's forecast row: is a forecast served at all (the row
     // is hidden otherwise), which source it extends, and the persisted toggle.
