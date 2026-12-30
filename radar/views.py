@@ -799,7 +799,7 @@ async def alerts_unsubscribe(request: HttpRequest) -> JsonResponse:
 
 @no_cache
 async def stats(request: HttpRequest) -> HttpResponse:
-    """GET /api/stats — archive statistics for the About dialog.
+    """GET /api/stats — archive statistics.
 
     Public, read-only, Redis-cached. Re-shapes counts already gathered for
     /metrics; never 5xxs (a Redis/DB hiccup yields partial data with nulls).

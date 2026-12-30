@@ -16,15 +16,16 @@ import { overStyle, setLabelLocale, setOverlay, underStyle } from "./basemap-sty
 
 const OSM_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-const OSM_ATTR = `© ${link("https://www.openstreetmap.org/copyright", "OpenStreetMap")} contributors`;
+const LEAFLET_ATTR = link("https://leafletjs.com", "Leaflet");
+const OSM_ATTR = `© ${link("https://www.openstreetmap.org/copyright", "OpenStreetMap")}`;
 const VECTOR_ATTR =
   `${link("https://openfreemap.org", "OpenFreeMap")} ` +
   `${link("https://www.openmaptiles.org/", "© OpenMapTiles")} ${OSM_ATTR}`;
 
 // Drawn by our own file, not by the tiles: see scripts/build_departments.py.
+// Its licence (ODbL) is one tap away, on the linked page.
 const DEPARTMENTS_ATTR =
-  `${link("https://www.data.gouv.fr/datasets/contours-administratifs/", "IGN Admin Express")} ` +
-  "2026, data.gouv.fr (ODbL)";
+  `${link("https://www.data.gouv.fr/datasets/contours-administratifs/", "IGN Admin Express")} 2026`;
 
 const VENDOR = "/static/vendor/maplibre/";
 const START_TIMEOUT_MS = 12_000; // no tile at all by then: use the raster map
@@ -190,7 +191,11 @@ export function initBasemap(map, { overlay }) {
       if (raster) fn();
     },
     // Full credits for the About dialog; departments only while we draw them ourselves.
-    credits: () => (raster ? { map: OSM_ATTR } : { map: VECTOR_ATTR, departments: DEPARTMENTS_ATTR }),
+    credits: () => ({
+      software: LEAFLET_ATTR,
+      map: raster ? OSM_ATTR : VECTOR_ATTR,
+      departments: raster ? null : DEPARTMENTS_ATTR,
+    }),
     // For the video export. `ready()` first, then `snapshot()` in the same task as the
     // rest of the geometry. Null while the raster map is showing: its tiles are plain
     // images, which clip.js draws itself.

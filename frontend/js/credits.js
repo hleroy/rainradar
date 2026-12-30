@@ -29,11 +29,12 @@ export function creditNodes(html) {
 
 export function initCredits({ onOpen }) {
   const line = document.getElementById("credit-line");
+  const names = document.getElementById("credit-names"); // after Leaflet's, in the markup
   // Credit → how many layers asked for it (the strikes and the alerts share one).
   const shown = new Map();
 
   function render() {
-    line.textContent = [...new Set([OSM, ...[...shown.keys()].map(shortName)])].join(" · ");
+    names.textContent = [...new Set([OSM, ...[...shown.keys()].map(shortName)])].join(" · ");
   }
 
   line.addEventListener("click", onOpen);

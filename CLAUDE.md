@@ -147,7 +147,7 @@ So, in an environment whose ambient Python is older (Claude Code on the web ship
   `datetime.now(tz=UTC)`), independent of Django's display `TIME_ZONE`. The tile
   date directory is the **UTC** date of the frame timestamp.
 - **Mandatory attribution stays visible:** one short line always on the map
-  (`frontend/js/credits.js`) names every source in use: “© OpenStreetMap”, the active radar
+  (`frontend/js/credits.js`) names every source in use: Leaflet (with its flag), “© OpenStreetMap”, the active radar
   provider, plus Blitzortung whenever the lightning layer or an alert is active. It opens
   the full credits in the About dialog: the backend `attribution` fields verbatim,
   OpenFreeMap and OpenMapTiles while the vector base map is showing, the department

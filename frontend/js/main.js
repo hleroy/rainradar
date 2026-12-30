@@ -86,8 +86,6 @@ async function main() {
   // About dialog: opened from the app title, independent of radar/lightning.
   about = initAbout({
     t,
-    formatDate,
-    formatTime,
     currentLocale,
     credits: () => ({
       ...basemap.credits(),

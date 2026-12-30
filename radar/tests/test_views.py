@@ -589,7 +589,7 @@ async def test_frames_advert_lists_both_when_enabled(async_client):
     # Proper noun, not localized — and no longer "(beta)".
     assert mf["label"] == "Météo-France"
     assert mf["frame_interval"] == settings.METEOFRANCE_FRAME_INTERVAL
-    assert "Licence Ouverte" in mf["attribution"]
+    assert "https://meteofrance.fr" in mf["attribution"]
 
 
 @override_settings(METEOFRANCE_ENABLED=True)

@@ -357,7 +357,7 @@ TILE_ROOT = "/data/tiles"
 LIVE_WINDOW_SECONDS = 7200
 MAX_QUERY_SPAN_SECONDS = 129600
 ARCHIVE_RANGE_CACHE_TTL = 60
-# About-dialog /api/stats Redis cache TTL (s); shields Postgres from COUNT(*) on
+# /api/stats Redis cache TTL (s); shields Postgres from COUNT(*) on
 # the partitioned lightning_strike table under repeated dialog opens.
 STATS_CACHE_TTL = 60
 # /metrics exposition Redis cache TTL (s); shields Postgres from the per-scrape

@@ -60,10 +60,7 @@ _PRODUCT_BACKOFFS = (0.5, 1.0)  # 2 retries
 _BACKOFF_JITTER = 0.25
 _MAX_MEMOIZED = 2  # keep only the 2 most-recent rendered frames
 
-_ATTRIBUTION = (
-    'Données <a href="https://meteofrance.fr" target="_blank" '
-    'rel="noopener">Météo-France</a> (Licence Ouverte 2.0)'
-)
+_ATTRIBUTION = '<a href="https://meteofrance.fr" target="_blank" rel="noopener">Météo-France</a>'
 
 
 def _ms(seconds: float) -> float:
