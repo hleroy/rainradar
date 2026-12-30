@@ -4,7 +4,7 @@ Guidance for working in this repo. Read this first.
 
 ## What this is
 
-Rain Radar — a live precipitation radar webapp for France (OpenStreetMap base +
+Rain Radar — a live precipitation radar webapp for France (OpenFreeMap/OpenStreetMap base +
 animated radar overlay, a live ~2h replay timeline, a **90-day on-disk archive**,
 a **live + historical lightning layer**, and a flag-gated **1-hour rain forecast**).
 **License: AGPL-3.0-or-later.**
@@ -25,7 +25,7 @@ fix the document in the same PR.
 
 `config/` is the Django project; `radar/` is the single app (`providers/`,
 `lightning/`, `alerts/` and `forecast/` are the four data-source / failure-domain
-isolation boundaries — see Non-negotiables); `frontend/` is vanilla ES2020 + vendored Leaflet
+isolation boundaries — see Non-negotiables); `frontend/` is vanilla ES2020 + vendored Leaflet and MapLibre
 with no build step; `compose/` holds the Dockerfiles and nginx/postgres config.
 `.claude/` holds the agent skills plus the SessionStart hook that provisions the
 real 3.14 toolchain for Claude Code on the web (see Commands).
@@ -147,14 +147,20 @@ So, in an environment whose ambient Python is older (Claude Code on the web ship
   `datetime.now(tz=UTC)`), independent of Django's display `TIME_ZONE`. The tile
   date directory is the **UTC** date of the frame timestamp.
 - **Mandatory attribution stays visible:** RainViewer credit (from the backend
-  `attribution` field) + “© OpenStreetMap contributors”, plus the Blitzortung
+  `attribution` field) + “© OpenStreetMap contributors” (with OpenFreeMap and
+  OpenMapTiles while the vector base map is showing), plus the Blitzortung
   credit (`lightning.attribution`) whenever the lightning layer is active — all in
   Leaflet's attribution control. RainViewer's free terms and Blitzortung's
   non-commercial community terms require it.
+- **The base map is split around the rain, and must always have a way out.**
+  `frontend/js/basemap.js` draws land and sea *under* the rain and the coast, borders and
+  city names *over* it (two MapLibre layers fed by OpenFreeMap, which promises no
+  availability). Any failure falls back to OSM raster tiles; the radar never waits for
+  it. OpenFreeMap and OSM are the only cross-origin hosts, pinned by the CSP and a test.
 - **The video export is client-side and additive.** `frontend/js/clip.js` runs
   entirely in the browser via WebCodecs/`mediabunny`; it **reuses only
   already-loaded tiles/strikes** (same-origin `/tiles/…`, the loaded lightning pool,
-  the existing OSM base) — **no** new upstream call, no server compute, no task. It
+  the base map already on screen) — **no** new upstream call, no server compute, no task. It
   **burns the mandatory attribution + a UTC timestamp into every frame** and never
   draws the geolocation marker. A failed export is a localized toast — never a
   radar/lightning impact, never an uncaught exception.
@@ -186,7 +192,7 @@ So, in an environment whose ambient Python is older (Claude Code on the web ship
   the explicit `STATIC_SHELL` (HTML, JS, CSS, vendored libs, i18n, icons) and is
   GET-only / same-origin-only — it **never** intercepts `/tiles/…`, `/forecast/…`,
   the `/api/…` JSON, the lightning SSE (`/api/lightning/stream` stays unbuffered & uncached), or
-  the cross-origin OSM base, so it adds **no** upstream request. When shell assets
+  the cross-origin base map, so it adds **no** upstream request. When shell assets
   change, bump **both** `STATIC_SHELL` and `CACHE_VERSION` (old caches pruned on
   `activate`). It's served at root scope (`/sw.js`, `Service-Worker-Allowed: /`) via
   a dev Django route in `config/urls.py` + a prod Nginx `location`; auto-update is

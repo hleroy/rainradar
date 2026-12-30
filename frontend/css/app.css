@@ -38,6 +38,27 @@ body {
   mix-blend-mode: normal;
 }
 
+/* The few rules MapLibre needs without its controls (its own stylesheet is 70 KB of
+   them). The canary colour is how it checks that a stylesheet is there. */
+.maplibregl-map {
+  position: relative;
+  overflow: hidden;
+}
+
+.maplibregl-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.maplibregl-canary {
+  background-color: salmon;
+}
+
+.leaflet-gl-layer {
+  pointer-events: none;
+}
+
 #topbar {
   position: absolute;
   top: 10px;

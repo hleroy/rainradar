@@ -5,7 +5,7 @@
 // Non-negotiables (see CLAUDE.md):
 //   - GET-only, same-origin-only. It NEVER calls respondWith for `/api/…`,
 //     `/tiles/…`, `/forecast/…`, the lightning SSE (`/api/lightning/stream`), or
-//     the cross-origin OSM base — those always hit the network. No new upstream
+//     the cross-origin base map — those always hit the network. No new upstream
 //     request, no contact with tilecache.rainviewer.com or Blitzortung.
 //   - App-shell-only cache. When a shell asset is added/renamed, bump BOTH
 //     STATIC_SHELL below AND CACHE_VERSION; old caches are pruned on `activate`.
@@ -13,7 +13,7 @@
 //     on `controllerchange` (main.js), never on first install, and deferred while a
 //     video export is mid-render.
 
-const CACHE_VERSION = "v31"; // bump on every release that changes shell assets
+const CACHE_VERSION = "v32"; // bump on every release that changes shell assets
 const CACHE_NAME = `rainradar-shell-${CACHE_VERSION}`;
 
 // Explicit (no build manifest exists — vanilla ES modules, no hashing). Every entry
@@ -28,6 +28,8 @@ const STATIC_SHELL = [
   "/static/css/app.css",
   "/static/js/main.js",
   "/static/js/i18n.js",
+  "/static/js/basemap.js",
+  "/static/js/basemap-style.js",
   "/static/js/geo.js",
   "/static/js/radar.js",
   "/static/js/lightning.js",
@@ -41,6 +43,8 @@ const STATIC_SHELL = [
   "/static/js/onefingerzoom.js",
   "/static/vendor/leaflet.js",
   "/static/vendor/leaflet.css",
+  "/static/vendor/maplibre/maplibre-gl.js",
+  "/static/vendor/maplibre/leaflet-maplibre-gl.js",
   "/static/vendor/mediabunny/mediabunny.js",
   "/static/i18n/fr.json",
   "/static/i18n/en.json",
@@ -92,7 +96,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return; // mutations: never intercept
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // OSM & any cross-origin: never
+  if (url.origin !== self.location.origin) return; // base map & any cross-origin: never
 
   // Never intercept data paths — radar and forecast tiles, JSON API, lightning
   // SSE/history. They must reach the network unchanged (the SSE stream must stay

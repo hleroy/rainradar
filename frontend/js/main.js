@@ -1,6 +1,7 @@
 // Bootstraps the map, base layer, radar animation, geolocation and i18n.
 
 import { currentLocale, formatDate, formatDateShort, formatTime, initI18n, t, toggleLang } from "./i18n.js";
+import { initBasemap } from "./basemap.js";
 import { initGeo } from "./geo.js";
 import { initRadar } from "./radar.js";
 import { initLightning } from "./lightning.js";
@@ -11,10 +12,6 @@ import { initDateSheet } from "./datesheet.js";
 import { initInstall } from "./install.js";
 import { initSettings } from "./settings.js";
 import { initOneFingerZoom } from "./onefingerzoom.js";
-
-const OSM_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-const OSM_ATTR =
-  '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
 
 let toastTimer = null;
 function showToast(message) {
@@ -46,10 +43,9 @@ async function main() {
 
   const map = L.map("map", { maxZoom: 12 }).setView([46.6, 2.5], 6); // France center
 
-  // crossOrigin makes the base tiles CORS-clean so the video export can read
-  // them back off a canvas; the capture reuses the same HTTP-cache entries (no extra
-  // OSM requests), respecting OSM's tile policy.
-  L.tileLayer(OSM_URL, { attribution: OSM_ATTR, maxZoom: 19, crossOrigin: "anonymous" }).addTo(map);
+  // Land and sea under the rain; coast, borders and city names over it. Loads on its
+  // own and falls back to OpenStreetMap tiles, so nothing below waits for it.
+  const basemap = initBasemap(map);
 
   // One-finger zoom shortcut (double-tap, hold, slide). Additive and touch-only:
   // it recognises the gesture ahead of Leaflet's own handlers and stands aside for
@@ -94,7 +90,7 @@ async function main() {
   // Client-side video export: composites the current view + radar (+ lightning)
   // into a short H.264 MP4, then shares/downloads it. Purely additive — a failed
   // export only toasts and never touches radar/lightning.
-  const clip = initClip({ map, t, showToast, formatTime, formatDate, radar, lightning });
+  const clip = initClip({ map, basemap, t, showToast, formatTime, formatDate, radar, lightning });
   document.getElementById("clip-btn").addEventListener("click", clip.export);
 
   document.getElementById("play-btn").addEventListener("click", radar.toggle);
@@ -121,6 +117,7 @@ async function main() {
   document.getElementById("lang-toggle").addEventListener("click", async () => {
     await toggleLang();
     updateLangToggle();
+    basemap.refreshI18n(); // city names in the new language
     radar.refreshI18n(); // re-translate the pill / forecast label / forecast credit
     lightning.refreshI18n(); // re-translate the legend + toggle (built in JS)
     about.refreshI18n(); // re-translate the dialog's JS-built prose + stats
@@ -133,7 +130,9 @@ async function main() {
   // Strictly progressive enhancement — a missing SW or a failed registration leaves
   // the app fully functional, just without install or offline support.
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => registerServiceWorker(clip));
+    // `load` may already have fired: main() has awaited the API by now.
+    if (document.readyState === "complete") registerServiceWorker(clip);
+    else window.addEventListener("load", () => registerServiceWorker(clip));
   }
 }
 
